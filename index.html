@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建築音響 規格ナビ｜JIS / ISO / ASTM の違いと読み替え｜サンプル（コンセプト版）</title>
+<style>
+:root{--ink:#16202e;--mut:#5c6b82;--bg:#f4f6f9;--card:#fff;--line:#dde4ee;--jis:#e07b24;--iso:#2478e0;--astm:#2e9e4f;--accent:#6a4fe0;--warn:#b3261e;--chip:#eef2f8}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#16202e,#2b3c5c);color:#fff;padding:26px 18px 20px}
+header .in,main{max-width:960px;margin:0 auto} header h1{font-size:22px;margin:0 0 6px}
+header p{margin:0;color:#c4cfdf;font-size:13px;line-height:1.7}
+main{padding:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.tab{border:1px solid var(--line);background:var(--card);padding:8px 16px;border-radius:999px;font-size:13.5px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:14px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.pick{display:flex;flex-direction:column;gap:8px}
+.std{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;font-size:13px;line-height:1.5}
+.std:hover{border-color:#b9c6da}.std.on{border-color:var(--ink);box-shadow:0 2px 10px rgba(20,35,60,.12)}
+.std b{font-size:14px}.org{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.o-JIS{background:var(--jis)}.o-ISO{background:var(--iso)}.o-ASTM{background:var(--astm)}
+.scene{color:var(--mut);font-size:11.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font-size:17px;margin:2px 0 4px}.card h3{font-size:13px;margin:16px 0 6px;color:var(--mut);letter-spacing:.06em}
+.kv{display:grid;grid-template-columns:92px 1fr;gap:4px 10px;font-size:13.5px;line-height:1.7}
+.kv dt{color:var(--mut);font-weight:700}.kv dd{margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top;line-height:1.6}
+th{background:var(--chip)}td.h{background:#fff7ec;font-weight:700}
+.diff{background:#fff7ec;border:1px solid #f0d9ae;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.75}
+.conv{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.conv h2{font-size:16px;margin:0 0 4px}.conv p{font-size:12.5px;color:var(--mut);line-height:1.7;margin:4px 0}
+input[type=range]{width:100%}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.step{flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfe}
+.step .t{font-size:11px;color:var(--mut);font-weight:700}.step .v{font-size:20px;font-weight:800;margin:2px 0}
+.step .n{font-size:11.5px;color:var(--mut);line-height:1.6}.step.bad{border-color:#efc2bd;background:#fdf3f2}.step.bad .v{color:var(--warn)}
+.bar{height:10px;border-radius:5px;background:#e6ebf2;position:relative;margin-top:6px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--accent);opacity:.55}
+footer{max-width:960px;margin:0 auto;padding:8px 16px 36px;color:var(--mut);font-size:12px;line-height:1.7}
+</style></head><body>
+<header><div class="in"><h1>建築音響 規格ナビ</h1>
+<p>外国の規格名を渡されたときに、日本のいつもの方法との違いと、評価量の読み替えの限界がぱっと分かるための道具。規格を選ぶと測定方法・測定位置・JISとの差分が出ます。</p></div></header>
+<main>
+<div class="tabs" id="tabs"></div>
+<div class="grid">
+ <div class="pick" id="pick"></div>
+ <div class="card" id="detail"></div>
+</div>
+
+<div class="conv" id="conv">
+<h2>読み替えシミュレータ：仕様書の IIC を日本の物差しで読む</h2>
+<p>規格上の換算式はありません。あるのは「目安式が使えるステップ」と「幅でしか言えないステップ」の区別です。スライダを動かしてみてください。</p>
+<label style="font-size:13px;font-weight:700">IIC（ASTM・実験室）＝ <span id="iicVal">50</span></label>
+<input type="range" id="iic" min="30" max="80" value="50" step="1">
+<div class="steps">
+ <div class="step"><div class="t">STEP 1 ｜ Ln,w（ISO/JIS系・実験室）</div><div class="v" id="s1">≈ 60</div><div class="n">目安式 Ln,w ≈ 110 − IIC。帯域・フィットが近い組なので比較的信頼できる。ただし IIC の単独帯域8dBルールで数dB崩れることがある</div></div>
+ <div class="step"><div class="t">STEP 2 ｜ 現場の L'n,w</div><div class="v" id="s2">60 ＋α</div><div class="n">現場は側路伝搬と施工の分だけ悪化するのが普通。実験室値を現場値と読まない</div><div class="bar"><i id="b2" style="left:45%;width:25%"></i></div></div>
+ <div class="step bad"><div class="t">STEP 3 ｜ LL（JIS 等級）</div><div class="v">幅でしか言えない</div><div class="n">LL は現場レベルそのもの＋接線法で、規準化も曲線も別。±5程度の幅を見た目安まで。正確には同じ床の帯域別スペクトルから LL を計算し直すしかない（日建連も「換算は正しく定義された方法ではない」と明記）</div><div class="bar"><i id="b3" style="left:30%;width:45%"></i></div></div>
+ <div class="step bad"><div class="t">STEP 4 ｜ LH（重量・63Hz）</div><div class="v">読めない</div><div class="n">IIC／Ln,w の評価帯域は100Hzから。子どもの飛び跳ねの感じは重量衝撃源のデータが別途必要</div></div>
+</div>
+</div>
+</main>
+<footer>版年は代表的な現行版の目安。正式な適用は各規格の最新版で確認してください。確認資料（2026-11-26）：平光厚雄・杉江聡（騒音制御43巻）、日建連 A021／A023 資料、建研測定仕様書、建材試験センターJIS一覧ほか。グラフ版は graph.html、文章版は cheatsheet.html。</footer>
+<script>
+const S=[
+{id:"jis1418_1",theme:"floor",org:"JIS",num:"JIS A 1418-1",name:"床衝撃音の測定方法 第1部（軽量衝撃源）",scene:"現場",src:"タッピングマシン",pos:"加振：周壁から50cm以上、中央点付近を含む平均的分布の3〜5点（実務は中央＋対角1/4点の5点）。受音：境界から50cm以上・相互70cm以上の4点以上、移動マイクロホン法も可",freq:"100〜3150Hz（1/3oct）／125〜2000Hz（1/1oct）",ev:"Lr 等級（LL）、L'n,w、L'nT,w",diff:"日本の基準。ISO とは測定位置の決め方（代表点 vs ランダム）と平均の取り方（エネルギー平均→加振点ごとに算術平均の二段）が違う",vs:"iso16283_2"},
+{id:"jis1418_2",theme:"floor",org:"JIS",num:"JIS A 1418-2",name:"床衝撃音の測定方法 第2部（重量衝撃源）",scene:"現場",src:"タイヤ（衝撃力特性1）／ゴムボール（特性2）",pos:"加振・受音とも A 1418-1 と同系統。重量は最大音圧レベルを各加振位置で読む",freq:"63〜500Hz（1/1oct）／50〜630Hz（1/3oct）",ev:"Lr 等級（LH）、Li,Fmax 系",diff:"重量衝撃源は JIS 発祥。ISO に入ったのはゴムボールだけで、タイヤに対応する ISO／ASTM はない。ASTM 仕様の時点で LH の話は出てこない",vs:"iso16283_2"},
+{id:"iso16283_2",theme:"floor",org:"ISO",num:"ISO 16283-2",name:"現場測定 床衝撃音",scene:"現場",src:"タッピングマシン／ゴムボール",pos:"加振：ランダム分布で最低4位置、床面積が大きいほど増やす。ハンマー列は梁方向に45°。受音：固定／機械式連続移動／手動スキャン。低音域手順（50〜80Hz）では受音点をコーナーに置く",freq:"100〜3150Hz（1/3oct）、低音域手順は50〜80Hzを含む",ev:"L'n,w、L'nT,w（＋CI）",diff:"JIS との差は測定位置の哲学：JIS＝代表点を固定、ISO＝ランダム＋面積連動。低音域のコーナー測定は JIS にない手順",vs:"jis1418_1"},
+{id:"astm_e1007",theme:"floor",org:"ASTM",num:"ASTM E1007",name:"現場 床衝撃音（タッピングマシン）",scene:"現場",src:"タッピングマシンのみ（重量衝撃源の方法がない）",pos:"加振：規格図の規定4位置（室中央付近）。現場でも実験室 E492 と同じ位置で、部屋が大きくても増やさない。受音：最低4位置または移動マイクロホン",freq:"100〜3150Hz（1/3octのみ）",ev:"FIIC、ISR、NISR（E989で算出）",diff:"JIS との差：①重量衝撃源がない ②加振位置が規定4点固定 ③評価が IIC 系（大きいほど良い・単独帯域8dBルール）。JIS の LL／LH の世界とは入り口から違う",vs:"jis1418_1"},
+{id:"astm_e492",theme:"floor",org:"ASTM",num:"ASTM E492",name:"実験室 床衝撃音",scene:"実験室",src:"タッピングマシン",pos:"加振：規定4位置。受音：4位置。床-天井アセンブリ全体（仕上げ＋下地＋天井）を試験開口に組む",freq:"100〜3150Hz（1/3oct）",ev:"IIC（E989）",diff:"JIS には軽量床衝撃音の実験室測定法そのものがない（あるのは低減量 A 1440 と現場 A 1418）。「実験室で測った IIC」は JIS 側に対応する土俵がない値だと理解する",vs:"jis1440"},
+{id:"jis1440",theme:"floor",org:"JIS",num:"JIS A 1440-1/-2",name:"床仕上げ構造の床衝撃音レベル低減量",scene:"実験室",src:"-1 軽量衝撃源／-2 重量衝撃源",pos:"標準床（基準スラブ）の上に仕上げだけを施工し、施工前後のレベル差を取る",freq:"A 1418 系に準じる",ev:"ΔL（軽量・重量）、推定L値（ΔLL 等）",diff:"ASTM の低減量は E2179 の ΔIIC。基準床も評価法も違うので ΔL と ΔIIC は換算できない。重量版の低減量を持つのは JIS だけ",vs:"astm_e492"},
+{id:"jis1416",theme:"air",org:"JIS",num:"JIS A 1416",name:"実験室における建築部材の空気音遮断性能",scene:"実験室",src:"スピーカ（拡散音場）",pos:"隣接2残響室。受音室は残響時間から等価吸音面積を求めて補正",freq:"125〜4000Hz（1/1oct）／100〜3150Hz（1/3oct）",ev:"R（透過損失）→ A 1419-1 で Rw／Rr",diff:"骨格は ISO／ASTM と近い。違いは評価側：JIS は附属書の接線法 Rr が実務の主役という二重構造",vs:"astm_e90"},
+{id:"iso10140",theme:"air",org:"ISO",num:"ISO 10140-2",name:"実験室測定 空気音遮断",scene:"実験室",src:"スピーカ（拡散音場）",pos:"2残響室、側路を抑えた施設要件は -5。受音室補正は等価吸音面積",freq:"100〜3150Hz（1/3oct）が基本",ev:"R → ISO 717-1 で Rw(C;Ctr)",diff:"JIS A 1416 の元になった体系（旧 ISO 140-3 の後継）。手順の細部と施設要件が現行はこちら",vs:"jis1416"},
+{id:"astm_e90",theme:"air",org:"ASTM",num:"ASTM E90",name:"実験室 音響透過損失 TL",scene:"実験室",src:"スピーカ（拡散音場）",pos:"2残響室。側路限界の確認手順が規定される",freq:"測定は広く取れるが STC 算出は125〜4000Hz",ev:"TL → E413 で STC",diff:"JIS／ISO と骨格は近いが、評価帯域が125〜4000Hz。Rw と STC を並べるときは帯域差の明記が要る。換算式はない",vs:"jis1416"},
+{id:"jis1417",theme:"air",org:"JIS",num:"JIS A 1417",name:"建築物の空気音遮断性能（現場）",scene:"現場",src:"スピーカ",pos:"室間音圧レベル差を測る。受音室の吸音・残響で補正する量も規定",freq:"125〜4000Hz（1/1oct）中心",ev:"Dw、Dr（D等級）、R'w",diff:"ベースは旧 ISO 140-4。現行 ISO 16283-1 とは低音域手順や位置の決め方がずれる",vs:"iso16283_1"},
+{id:"iso16283_1",theme:"air",org:"ISO",num:"ISO 16283-1",name:"現場測定 空気音遮断",scene:"現場",src:"スピーカ（1〜2位置）",pos:"音源・受音とも規定の最低位置数と最小距離。低音域手順ではコーナー音源・コーナー受音を使う",freq:"100〜3150Hz（1/3oct）、低音域は50〜80Hz",ev:"DnT,w、D,w、R'w（ISO 717-1）",diff:"JIS A 1417 との差は低音域手順の有無と、標準化 DnT を主軸に置く点",vs:"jis1417"},
+{id:"astm_e336",theme:"air",org:"ASTM",num:"ASTM E336",name:"現場 室間遮音",scene:"現場",src:"スピーカ",pos:"室間レベル差と受音室の吸音・残響を測る",freq:"125〜4000Hz 中心",ev:"NIC（レベル差系）、ASTC（見かけの透過損失系）",diff:"量の名前の取り違え注意：NIC は JIS の D に近い立場、ASTC は R' 系。DnT,w とは補正が違うので換算できない",vs:"jis1417"},
+{id:"jis1409",theme:"abs",org:"JIS",num:"JIS A 1409",name:"残響室法吸音率の測定方法",scene:"実験室（残響室）",src:"スピーカ（残響時間の変化から算出）",pos:"試料10〜12㎡を残響室床面に設置。空室と設置後の残響時間差から αs と等価吸音面積を出す",freq:"125〜4000Hz（1/1oct）／100〜3150Hz（1/3oct）",ev:"αs（残響室法吸音率）",diff:"対応 ISO 354 は1985年版ベースで、ISO は2003年改訂済み。版のずれがある。残響時間測定の手順もこの中で扱われる",vs:"astm_c423"},
+{id:"iso354",theme:"abs",org:"ISO",num:"ISO 354",name:"残響室法 吸音測定",scene:"実験室（残響室）",src:"スピーカ",pos:"試料10〜12㎡。評価（αw 化）は ISO 11654",freq:"100〜5000Hz（1/3oct）まで規定",ev:"αs → ISO 11654 で αw",diff:"JIS A 1409 と骨格は同じ。評価側の αw は JIS に直接対応がない",vs:"jis1409"},
+{id:"astm_c423",theme:"abs",org:"ASTM",num:"ASTM C423",name:"残響室法 吸音率・吸音力",scene:"実験室（残響室）",src:"スピーカ",pos:"試料は 72 ft²（約6.7㎡）が標準で JIS／ISO より小さい。取付方法は E795 の Type A〜J を指定して報告する",freq:"125〜4000Hz 中心",ev:"α、NRC、SAA",diff:"JIS との差：試料面積（6.7㎡ vs 10〜12㎡）と取付指定の仕組み、評価が NRC／SAA（平均＋丸め）で αw とは換算できない",vs:"jis1409"},
+{id:"jis1405",theme:"abs",org:"JIS",num:"JIS A 1405-1/-2",name:"音響管による吸音率・インピーダンス",scene:"実験室（音響管）",src:"音響管内スピーカ",pos:"小試料（管径に合わせる）。-1 定在波比法／-2 伝達関数法（2マイクロホン）",freq:"管径で決まる範囲",ev:"αn（垂直入射吸音率）、比音響インピーダンス",diff:"残響室法 αs とは入射条件が別で換算できない。ASTM は定在波法 C384／伝達関数法 E1050 と番号が分かれる",vs:"iso10534"},
+{id:"iso10534",theme:"abs",org:"ISO",num:"ISO 10534-1/-2",name:"音響管法",scene:"実験室（音響管）",src:"音響管内スピーカ",pos:"-1 定在波比法／-2 伝達関数法",freq:"管径で決まる範囲",ev:"αn、インピーダンス",diff:"JIS A 1405-2 は本規格の翻訳（一部修正）。この組は対応が素直",vs:"jis1405"},
+{id:"iso3382",theme:"abs",org:"ISO",num:"ISO 3382-1/-2/-3",name:"室内音響パラメータ・残響時間の測定",scene:"現場（室内）",src:"スピーカ／インパルス音源",pos:"ノイズ断続法とインパルス応答積分法。-2 には精度区分（簡易／標準／精密）がある",freq:"125〜4000Hz（1/1oct）中心",ev:"T（T20/T30）、C80、STI 等の元データ",diff:"残響時間の専用 JIS はないのが JIS 体系との一番の違い。ASTM 側は E2235（減衰率）",vs:"jis1409"},
+];
+const THEMES={floor:"床衝撃音",air:"空気音遮断",abs:"吸音・残響"};
+let theme="floor", cur=null;
+const tabs=document.getElementById('tabs'), pick=document.getElementById('pick'), det=document.getElementById('detail');
+Object.keys(THEMES).forEach(t=>{const b=document.createElement('button');b.className='tab'+(t===theme?' on':'');b.textContent=THEMES[t];b.onclick=()=>{theme=t;cur=null;render();};tabs.appendChild(b);});
+function render(){
+ [...tabs.children].forEach((b,i)=>b.classList.toggle('on',Object.keys(THEMES)[i]===theme));
+ pick.innerHTML='';
+ S.filter(s=>s.theme===theme).forEach(s=>{const b=document.createElement('button');b.className='std'+(cur===s.id?' on':'');
+  b.innerHTML=`<span class="org o-${s.org}">${s.org}</span><b>${s.num}</b><br>${s.name}<br><span class="scene">${s.scene}｜評価：${s.ev}</span>`;
+  b.onclick=()=>{cur=s.id;render();};pick.appendChild(b);});
+ const s=S.find(x=>x.id===cur)||S.find(x=>x.theme===theme&&x.org==='ASTM')||S.find(x=>x.theme===theme);
+ const v=S.find(x=>x.id===s.vs);
+ det.innerHTML=`<span class="org o-${s.org}">${s.org}</span><span class="scene">${s.scene}測定</span>
+ <h2>${s.num}</h2><div style="font-size:13.5px;color:var(--mut)">${s.name}</div>
+ <h3>測定方法</h3><dl class="kv">
+ <dt>音源</dt><dd>${s.src}</dd><dt>測定位置</dt><dd>${s.pos}</dd><dt>周波数</dt><dd>${s.freq}</dd><dt>評価量</dt><dd>${s.ev}</dd></dl>
+ <h3>ここが違う</h3><div class="diff">${s.diff}</div>
+ ${v?`<h3>対になる規格と並べる</h3><table><tr><th style="width:50%">${s.num}</th><th>${v.num}</th></tr>
+ <tr><td class="h">音源：${s.src}</td><td>音源：${v.src}</td></tr>
+ <tr><td class="h">位置：${s.pos}</td><td>位置：${v.pos}</td></tr>
+ <tr><td class="h">評価：${s.ev}</td><td>評価：${v.ev}</td></tr></table>`:''}`;
+ document.getElementById('conv').style.display = theme==='floor' ? 'block':'none';
+}
+render();
+const iic=document.getElementById('iic');
+function upd(){const x=+iic.value;document.getElementById('iicVal').textContent=x;
+ const ln=110-x;document.getElementById('s1').textContent='≈ '+ln;
+ document.getElementById('s2').textContent=ln+' ＋α（悪化側）';
+ document.getElementById('b2').style.left=Math.max(2,Math.min(90,(ln-25)))+'%';
+ document.getElementById('b3').style.left=Math.max(2,Math.min(80,(ln-35)))+'%';}
+iic.addEventListener('input',upd);upd();
+</script>
+<!-- sample-gate:start -->
+<div id="sampleGate" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.72);align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;color:#16202e;max-width:520px;width:100%;border-radius:16px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;line-height:1.75;">
+    <div style="display:inline-block;background:#b3261e;color:#fff;font-weight:800;font-size:13px;border-radius:999px;padding:3px 12px;margin-bottom:12px;">サンプル（コンセプト版）</div>
+    <h2 style="margin:0 0 10px;font-size:20px;">これはサンプル（コンセプト版）です</h2>
+    <p style="margin:0 0 10px;font-size:14px;">本サイトはコンセプト確認用のサンプルです。掲載内容は正式な規格情報として使用せず、実際の適用にあたっては必ず各規格の最新版・原文を確認してください。</p>
+    <p style="margin:0 0 18px;font-size:14px;">内容を理解したうえで閲覧する場合は「OK」を押してください。</p>
+    <button id="sampleGateOk" style="width:100%;background:#16202e;color:#fff;border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:800;cursor:pointer;">OK</button>
+  </div>
+</div>
+<div id="sampleBadge" style="display:none;position:fixed;top:10px;right:10px;z-index:99998;background:#b3261e;color:#fff;font-weight:800;font-size:12.5px;border-radius:999px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;">サンプル（コンセプト版）</div>
+<script>
+(function(){
+  var KEY='acousticStandardsSampleOkV1';
+  var gate=document.getElementById('sampleGate');
+  var badge=document.getElementById('sampleBadge');
+  function openSite(){ gate.style.display='none'; badge.style.display='block'; document.body.style.overflow=''; }
+  try{
+    if(sessionStorage.getItem(KEY)==='1'){ openSite(); }
+    else { gate.style.display='flex'; document.body.style.overflow='hidden'; }
+  }catch(e){ gate.style.display='flex'; }
+  document.getElementById('sampleGateOk').addEventListener('click',function(){
+    try{ sessionStorage.setItem(KEY,'1'); }catch(e){}
+    openSite();
+  });
+})();
+</script>
+<!-- sample-gate:end -->
+</body></html>

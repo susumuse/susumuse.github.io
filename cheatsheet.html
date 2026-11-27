@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建築音響 規格早見表｜JIS / ISO / ASTM / CEN｜サンプル（コンセプト版）</title>
+<style>
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#f7f8fa;color:#1c2333;line-height:1.7}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:20px;margin:8px 0 2px} h2{font-size:16px;margin:28px 0 8px;border-left:4px solid #5ea8f0;padding-left:8px}
+p.sub{color:#5a6a84;font-size:12.5px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff;margin:6px 0 10px}
+th,td{border:1px solid #d4dae4;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#eef2f8} .ng{color:#b3261e;font-weight:700} .why{color:#5a6a84;font-size:12px}
+details{background:#fff;border:1px solid #d4dae4;border-radius:8px;padding:8px 12px;margin:6px 0}
+summary{cursor:pointer;font-weight:700;font-size:13.5px}
+input{width:100%;padding:9px 12px;font-size:14px;border:1px solid #c4ccd9;border-radius:8px;margin:8px 0}
+.hide{display:none}
+</style></head><body><main>
+<h1>建築音響 規格早見表</h1>
+<p class="sub">JIS / ISO / ASTM / CEN（EN ISO）の対応・方法の違い・換算の落とし穴だけを抜いた一枚もの。版年は代表的な現行版の目安。</p>
+<input id="q" type="search" placeholder="絞り込み（例：1418、STC、測定位置、換算）">
+<div id="body">
+
+<h2>対応表（測定対象ごと）</h2>
+<table>
+<tr><th>測定対象</th><th>JIS</th><th>ISO</th><th>ASTM</th><th>主な評価量</th></tr>
+<tr><td>残響時間・室内音響</td><td>専用規格なし（A 1409 等の手順内）</td><td>3382-1/-2/-3</td><td>E2235</td><td>T（T20/T30）</td></tr>
+<tr><td>吸音率（残響室法）</td><td>A 1409（1998）</td><td>354＋評価 11654</td><td>C423（取付 E795）</td><td>αs、αw／NRC、SAA</td></tr>
+<tr><td>吸音率（音響管法）</td><td>A 1405-1 定在波法／-2 伝達関数法</td><td>10534-1/-2</td><td>C384／E1050</td><td>αn、インピーダンス</td></tr>
+<tr><td>空気音遮断（実験室）</td><td>A 1416、小形部品 A 1428、インテンシティ A 1441</td><td>10140-2、インテンシティ 15186</td><td>E90</td><td>R／TL → Rw／STC</td></tr>
+<tr><td>空気音遮断（現場）</td><td>A 1417</td><td>16283-1</td><td>E336</td><td>DnT,w、Dw・Dr／NIC、ASTC</td></tr>
+<tr><td>外周壁・ファサード（現場）</td><td>A 1430、建具 A 1520</td><td>16283-3</td><td>E966</td><td>D2m,nT,w 等／OITC</td></tr>
+<tr><td>床衝撃音（現場）</td><td>A 1418-1 軽量／A 1418-2 重量</td><td>16283-2</td><td>E1007</td><td>Lr／L'n,w／FIIC</td></tr>
+<tr><td>床衝撃音（実験室）・低減量</td><td>A 1440-1 軽量／-2 重量（低減量）</td><td>10140-3、装置 -5</td><td>E492、E2179（ΔIIC）</td><td>Ln,w、ΔLw／IIC、ΔIIC</td></tr>
+<tr><td>遮音の評価</td><td>A 1419-1 空気音／-2 床衝撃音</td><td>717-1/-2</td><td>E413（STC）、E989（IIC）</td><td>―</td></tr>
+<tr><td>側路伝搬</td><td>なし</td><td>10848</td><td>なし</td><td>Kij、Dn,f</td></tr>
+<tr><td>遮音の予測計算</td><td>なし（学会の予測法）</td><td>12354（元 EN 12354）</td><td>なし</td><td>R'w、L'nT,w の推定</td></tr>
+<tr><td>設備騒音</td><td>A 1424-1（給水器具・実験室）</td><td>16032（現場）、3822（給水器具）</td><td>直接対応なし（S12.2 が評価側）</td><td>LnT 等／NC・RC</td></tr>
+</table>
+<p class="sub">CEN は ISO を EN ISO として採用するのが基本（EN ISO 10140、16283、717、354、3382、10848）。加盟国は自国規格化し矛盾する自国規格を廃止する義務がある。独自発祥は EN 12354（→ISO 12354）。</p>
+
+<h2>方法の違い：床衝撃音（現場）の測定位置</h2>
+<table>
+<tr><th></th><th>JIS A 1418</th><th>ISO 16283-2</th><th>ASTM E1007</th></tr>
+<tr><td>加振位置</td><td>周壁から50cm以上、中央点付近を含む平均的分布の3〜5点。実務では中央＋対角1/4点の5点固定が多い</td><td>ランダム分布で最低4位置。床面積が大きいほど増やす。ハンマー列は梁方向に45°</td><td>規格図の規定4位置（室中央付近）。現場でも実験室 E492 と同じで、部屋が大きくても増やさない</td></tr>
+<tr><td>受音位置</td><td>境界から50cm以上、互いに70cm以上離れた4点以上、空間的に分布。軽量では移動マイクロホン法も可</td><td>固定／機械式連続移動／手動スキャンの3方式。低音域手順（50〜80Hz）では室のコーナーに置く</td><td>最低4位置、または移動マイクロホン</td></tr>
+<tr><td>平均</td><td>音圧はエネルギー平均、加振点ごとの室内平均は算術平均（二段）</td><td>組み合わせ全体をエネルギー平均</td><td>空間・時間平均した ISPL</td></tr>
+<tr><td>衝撃源</td><td>軽量＝タッピングマシン、重量＝タイヤ特性(1)・ゴムボール特性(2)</td><td>タッピングマシン＋ゴムボール（タイヤなし）</td><td>タッピングマシンのみ</td></tr>
+</table>
+
+<h2>評価量の「換算できない」例</h2>
+<p class="sub">換算できない理由はだいたい4つ：①評価帯域が違う ②基準曲線とフィット規則が違う ③測っている量そのものが違う ④基準条件（基準床・規準化条件）が違う。</p>
+<table>
+<tr><th>ペア</th><th>換算</th><th>理由</th></tr>
+<tr><td>Rw（ISO 717-1）↔ STC（ASTM E413）</td><td class="ng">できない</td><td>帯域が 100〜3150Hz と 125〜4000Hz で違い、基準曲線もフィット規則も別（STC は1帯域の不足8dB上限など独自ルール）。「Rw ≒ STC＋1」は巷の目安で、規格上の定義はない</td></tr>
+<tr><td>Lr（JIS A 1419-2）↔ Ln,w（ISO 717-2）</td><td class="ng">できない</td><td>Lr はオクターブ帯域＋逆A特性曲線への接線法、Ln,w は1/3オクターブ＋重み付け曲線。低音にピークを持つ床では順位が逆転することもある</td></tr>
+<tr><td>タイヤ特性(1) の重量床衝撃音レベル ↔ ゴムボールの L'n,w 等</td><td class="ng">できない</td><td>衝撃力のスペクトル自体が違う別音源。床のタイプによって差の出方が変わるため、一律の換算式は作れない。そもそもタイヤは ISO/ASTM に存在しない</td></tr>
+<tr><td>Ln,w ↔ IIC（ASTM E989）</td><td class="ng">できない</td><td>基準曲線の形と評価の向き（Ln,w は小さいほど良い／IIC は大きいほど良い）も算出法も別体系。同じ帯域でも数値は対応しない</td></tr>
+<tr><td>αw（ISO 11654）↔ NRC／SAA（ASTM C423）</td><td class="ng">できない</td><td>αw は基準曲線フィット（＋形状指標 L/M/H）、NRC は250〜2000Hzの単純平均を0.05刻みに丸めたもの。平均かフィットかの時点で別物</td></tr>
+<tr><td>ΔLw（ISO）↔ ΔIIC（ASTM E2179）</td><td class="ng">できない</td><td>基準床の仕様と評価法が両方違う。低減量は「どの基準床で測ったか」とセットでしか意味を持たない</td></tr>
+<tr><td>DnT,w ↔ Dw・Dr（JIS）</td><td class="ng">できない</td><td>DnT,w は残響時間で標準化した量、Dw・Dr はレベル差そのもの系（Dr は接線法・オクターブ）。室の容積と残響時間が分からなければ相互に移れない</td></tr>
+<tr><td>Rw（実験室）↔ R'w（現場）</td><td class="ng">できない</td><td>現場は側路伝搬込みで、実験室値から一意には決まらない。予測するなら ISO 12354 の計算が要る</td></tr>
+<tr><td>STC ↔ OITC（ASTM E1332）</td><td class="ng">できない</td><td>OITC は交通騒音スペクトルを仮定した80〜4000Hzの合成値。同じ窓でも STC と OITC は普通に10近くずれる</td></tr>
+<tr><td>残響室法 αs ↔ 音響管法 αn</td><td class="ng">できない</td><td>ランダム入射と垂直入射で入射条件が別。材料の公称値（αs）と研究用の基礎値（αn）は別物として扱う</td></tr>
+</table>
+
+<h2>実務の読み替え：仕様書の IIC を LL で知りたいとき</h2>
+<p>規格上の換算式はない（日建連資料 A023_0600 も「LL等級への換算は正しく定義された方法ではない」と明記）。それでも実務では段階を踏んで目安は出せる。例として海外仕様書に「IIC 50 以上」と書かれていた場合：</p>
+<table>
+<tr><th>ステップ</th><th>読み替え</th><th>根拠と崩れる条件</th></tr>
+<tr><td>1. IIC → Ln,w</td><td>IIC 50 → <b>Ln,w ≈ 60</b>（目安式 Ln,w ≈ 110 − IIC）</td><td>両方とも100〜3150Hz・1/3オクターブの規準化レベルへの曲線フィットなので、この組は比較的近い。ただし IIC には「1帯域の不足は最大8dBまで」という単独帯域ルールがあり、ISO 側にはない。1帯域だけ落ち込む床（低音のピーク等）では IIC が余分に悪く出て、目安式から数dBずれる</td></tr>
+<tr><td>2. 実験室 → 現場</td><td>Ln,w 60（実験室）→ 現場 L'n,w は側路伝搬の分だけ悪化しうる</td><td>IIC は実験室の部材性能。現場版は AIIC／L'n,w で、側路と施工で数dB落ちるのが普通。実験室値をそのまま現場の LL と比べない</td></tr>
+<tr><td>3. Ln,w → LL（Li,r,L）</td><td><b>幅を持った目安しか言えない</b>（±5程度は見る）</td><td>LL は現場の床衝撃音レベルそのものをオクターブ帯域＋接線法で読む量で、規準化も重み付け曲線も違う。受音室の吸音状態でもずれる。正確に知りたければ、同じ床の帯域別スペクトルから LL を計算し直すのが唯一の正道</td></tr>
+<tr><td>4. 63Hzは読めない</td><td>IIC／Ln,w からは重量床衝撃音の感じは分からない</td><td>評価帯域は100Hzから。子どもの飛び跳ね（LH、63Hz帯域が決定帯域）は別途、重量衝撃源のデータが要る</td></tr>
+</table>
+<details><summary>衝撃源が違うと同じ床でも数字が動く例（タイヤ vs ゴムボール）</summary><p>木造用高遮音床の公表試験値では、同じ床でタイヤ衝撃源 LH-50／ゴムボール LH-40（標準タイプでは LH-55／LH-40）と、衝撃源だけで10〜15違った。LH の数字だけ見て「ボールの方が性能が良い」と読むのは誤りで、音源の衝撃力スペクトルが違うだけである。</p></details>
+<details><summary>定義として決まっている読み替えもある（ΔLL）</summary><p>防音フローリング等の床仕上げ材では、業界の推定 L値 の仕組みがあり、例えば「ΔLL（Ⅰ）－4」は旧表示の L-45 相当と定義されている。これは換算ではなく、標準床の上で測った低減量から推定 L値を出すと決めた制度上の読み替え。IIC→LL のような規格間換算とは性格が違う。</p></details>
+<details><summary>STC → Rw の読み替え</summary><p>実務では Rw は STC より少し高く出る傾向があると言われるが、帯域（100〜3150 vs 125〜4000Hz）とフィット規則が違うため、差は壁の周波数特性次第で一定しない。仕様の合否に使うなら、相手側の規格で測り直すか、帯域別データから両方を計算する。</p></details>
+
+<h2>「ASTMで測れ」と言われたら：測定方法の JIS との違い</h2>
+<h3 style="font-size:14px;margin:12px 0 4px">床衝撃音：ASTM E492（実験室）／E1007（現場） vs JIS A 1418-1／A 1440</h3>
+<table>
+<tr><th>項目</th><th>ASTM</th><th>JIS</th></tr>
+<tr><td>衝撃源</td><td>タッピングマシンのみ。重量衝撃源の方法自体がない</td><td>軽量＝タッピングマシン、重量＝タイヤ／ゴムボール（A 1418-2）</td></tr>
+<tr><td>実験室測定の規格</td><td>E492 が実験室の測定法として存在する</td><td>軽量床衝撃音の実験室測定法そのものの JIS はない（日建連資料の指摘）。あるのは低減量の A 1440 と現場の A 1418</td></tr>
+<tr><td>加振位置</td><td>E492／E1007 とも規格図の規定4位置（中央付近）。現場でも同じ4位置</td><td>3〜5点、中央を含む平均的分布（実務は中央＋対角1/4点の5点）</td></tr>
+<tr><td>受音位置</td><td>最低4位置または移動マイクロホン</td><td>4点以上（境界50cm以上、相互70cm以上）。移動法も可</td></tr>
+<tr><td>周波数範囲</td><td>100〜3150Hz（1/3オクターブのみ）</td><td>軽量は100〜3150Hz（1/3）／125〜2000Hz（1/1）併記。重量は63Hz帯域を含む（1/1では63〜500Hz）</td></tr>
+<tr><td>補正・平均</td><td>受音室の吸音量で規準化した Ln を空間・時間平均</td><td>規準化 L'n 等も規定されるが、実務評価は測定レベルそのもの（接線法 LL）が中心。平均はエネルギー平均→加振点ごとに算術平均の二段</td></tr>
+<tr><td>評価</td><td>E989 で IIC／FIIC（大きいほど良い、単独帯域8dBルールあり）</td><td>A 1419-2 で Lr 等級＝LL／LH（小さいほど良い）＋ ISO系 Ln,w も併記可</td></tr>
+<tr><td>試験体・施設</td><td>E492 は床-天井アセンブリ全体（仕上げ＋下地＋天井）を開口部に組んで測る前提</td><td>A 1440 は標準床（基準スラブ）の上に仕上げだけを施工して低減量を取る発想が中心</td></tr>
+</table>
+<h3 style="font-size:14px;margin:12px 0 4px">その他の ASTM 法と JIS の違い（要点だけ）</h3>
+<table>
+<tr><th>ASTM法</th><th>相手のJIS</th><th>実務で効く違い</th></tr>
+<tr><td>C423（残響室法吸音率）</td><td>A 1409</td><td>試料面積が違う：ASTM は 72 ft²（約6.7㎡）が標準、JIS／ISO は10〜12㎡。取付方法は別規格 E795 の Type A〜J 指定が報告書に必須。評価は NRC／SAA（丸めあり）</td></tr>
+<tr><td>E90（実験室 透過損失）</td><td>A 1416</td><td>骨格は近いが、STC 算出の帯域が125〜4000Hz。側路（フランキング）限界の確認や試験開口の扱いの規定ぶりが違う。値を Rw と並べるときは帯域差を明記する</td></tr>
+<tr><td>E336（現場 室間遮音）</td><td>A 1417</td><td>ASTM は NIC（レベル差そのもの系）と ASTC（見かけの透過損失系）を出す。JIS の D／Dr とは補正の考え方が違い、報告書の量の名前を取り違えやすい</td></tr>
+<tr><td>E966（ファサード現場）</td><td>A 1430</td><td>ASTM はガイド（guide）扱いで、交通騒音を音源に使う手順が厚い。評価は OITC 側</td></tr>
+</table>
+
+<h2>体系の移行メモ</h2>
+<details><summary>ISO 140 系は廃止・移行済み</summary><p>実験室測定は ISO 10140 系、現場測定は ISO 16283 系に再編された。旧番号（140-3、140-4、140-6、140-7、140-8、140-11、140-12 等）で書かれた古い報告書を読むときは現行体系に読み替える。JIS A 1416／1417／1418-1 は旧 ISO 140 世代がベースなので、現行 ISO と手順がずれる箇所（測定位置・低音域手順など）がある。</p></details>
+<details><summary>JIS の二重構造（Rw と Rr、Ln,w と Lr）</summary><p>JIS A 1419 は本体で ISO 系の重み付け評価（Rw、Ln,w）を規定しつつ、附属書に接線法の日本式評価（Rr、Dr、Lr）を残している。国内の等級表示・実務はこちらが主役のことが多い。「JIS で測った」だけでは、どちらの評価で出した値か分からない。</p></details>
+<details><summary>部材性能と空間性能を混ぜない</summary><p>実験室の R／TL（部材性能）と現場の D／R'（空間性能）は別物。一般に部材性能＞空間性能。カタログ値（実験室）を完成後の性能と読み違えるのが典型的な事故。</p></details>
+</div>
+<p class="sub" style="margin-top:20px">確認に使った資料（2026-11-26）：平光厚雄「床衝撃音遮断性能の測定方法・評価方法に関する規格の動向」騒音制御43(1)、杉江聡「建築音響に関する測定法の動向」騒音制御43(2)、建研ツーバイフォー実験棟測定仕様書、建材試験センターJIS一覧（2025-02）、日建連「遮音性能の単一数値評価量」資料、ASTM E1007 の歴史解説（Noise News International）ほか。</p>
+</main>
+<script>
+const q=document.getElementById('q');
+q.addEventListener('input',()=>{const s=q.value.trim().toLowerCase();
+ document.querySelectorAll('#body tr, #body details').forEach(el=>{el.classList.toggle('hide', !!s && !el.textContent.toLowerCase().includes(s));});});
+</script>
+<!-- sample-gate:start -->
+<div id="sampleGate" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.72);align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;color:#16202e;max-width:520px;width:100%;border-radius:16px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;line-height:1.75;">
+    <div style="display:inline-block;background:#b3261e;color:#fff;font-weight:800;font-size:13px;border-radius:999px;padding:3px 12px;margin-bottom:12px;">サンプル（コンセプト版）</div>
+    <h2 style="margin:0 0 10px;font-size:20px;">これはサンプル（コンセプト版）です</h2>
+    <p style="margin:0 0 10px;font-size:14px;">本サイトはコンセプト確認用のサンプルです。掲載内容は正式な規格情報として使用せず、実際の適用にあたっては必ず各規格の最新版・原文を確認してください。</p>
+    <p style="margin:0 0 18px;font-size:14px;">内容を理解したうえで閲覧する場合は「OK」を押してください。</p>
+    <button id="sampleGateOk" style="width:100%;background:#16202e;color:#fff;border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:800;cursor:pointer;">OK</button>
+  </div>
+</div>
+<div id="sampleBadge" style="display:none;position:fixed;top:10px;right:10px;z-index:99998;background:#b3261e;color:#fff;font-weight:800;font-size:12.5px;border-radius:999px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-family:-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;">サンプル（コンセプト版）</div>
+<script>
+(function(){
+  var KEY='acousticStandardsSampleOkV1';
+  var gate=document.getElementById('sampleGate');
+  var badge=document.getElementById('sampleBadge');
+  function openSite(){ gate.style.display='none'; badge.style.display='block'; document.body.style.overflow=''; }
+  try{
+    if(sessionStorage.getItem(KEY)==='1'){ openSite(); }
+    else { gate.style.display='flex'; document.body.style.overflow='hidden'; }
+  }catch(e){ gate.style.display='flex'; }
+  document.getElementById('sampleGateOk').addEventListener('click',function(){
+    try{ sessionStorage.setItem(KEY,'1'); }catch(e){}
+    openSite();
+  });
+})();
+</script>
+<!-- sample-gate:end -->
+</body></html>
