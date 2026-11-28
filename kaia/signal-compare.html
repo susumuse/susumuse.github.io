@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>信号解析比較ツール — FFTレベル／オクターブバンド Leq・Lmax</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --bg-panel: #131c2b;
+      --bg-panel-alt: #182336;
+      --border: #26354d;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --ok: #34d399;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* Disclaimer Gate Overlay */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(7, 11, 18, 0.92);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .gate-overlay.hidden {
+      display: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-panel);
+      border: 1px solid var(--warn);
+      border-radius: 14px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .gate-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--warn);
+      background: var(--warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .gate-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+      color: #f8fafc;
+    }
+
+    .gate-card p {
+      margin: 0 0 14px;
+      font-size: 0.94rem;
+      color: var(--text);
+    }
+
+    .gate-list {
+      margin: 0 0 20px;
+      padding-left: 20px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .gate-list li {
+      margin-bottom: 6px;
+    }
+
+    .gate-btn {
+      width: 100%;
+      padding: 12px 18px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #0b111a;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .gate-btn:hover {
+      background: #7dd3fc;
+    }
+
+    .gate-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Main Container */
+    .app-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    .app-shell.locked {
+      filter: blur(4px);
+      opacity: 0.35;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Top Caution Strip */
+    .caution-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      margin-bottom: 18px;
+    }
+
+    .caution-banner strong {
+      color: var(--warn);
+      white-space: nowrap;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .signal-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sig-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-panel-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+
+    .sig-btn small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sig-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .sig-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #f8fafc;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .sig-btn.active small {
+      color: #bae6fd;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      color: var(--text-muted);
+    }
+
+    .meta-pill {
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+
+    .kpi-value.accent {
+      color: var(--accent);
+    }
+
+    .kpi-value.warn {
+      color: var(--warn);
+    }
+
+    .kpi-value.ok {
+      color: var(--ok);
+    }
+
+    .kpi-sub {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .panel-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .plot-box {
+      width: 100%;
+      height: 360px;
+    }
+
+    /* Bottom Two-Column Layout: Table + Findings */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      text-align: right;
+      padding: 8px 10px;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th:first-child,
+    tbody td:first-child {
+      text-align: left;
+    }
+
+    tbody td {
+      text-align: right;
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(38, 53, 77, 0.55);
+      color: var(--text);
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .td-band {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .td-leq {
+      color: var(--accent);
+    }
+
+    .td-lmax {
+      color: var(--warn);
+    }
+
+    .td-fft {
+      color: var(--ok);
+    }
+
+    /* Findings */
+    .findings-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .finding-item {
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-size: 0.88rem;
+    }
+
+    .finding-item.warn-border {
+      border-left-color: var(--warn);
+    }
+
+    .finding-item.ok-border {
+      border-left-color: var(--ok);
+    }
+
+    .finding-title {
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+      font-size: 0.9rem;
+    }
+
+    .finding-body {
+      color: var(--text-muted);
+      margin: 0;
+      font-size: 0.85rem;
+    }
+
+    .finding-body strong {
+      color: var(--text);
+    }
+
+    footer {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 920px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .plot-box {
+        height: 300px;
+      }
+      .gate-card {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mandatory Disclaimer Gate -->
+  <div id="gate-overlay" class="gate-overlay" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="gate-card">
+      <div class="gate-badge">ご注意・免責事項</div>
+      <h2 id="gate-title">サンプル（コンセプト）版について</h2>
+      <p>
+        本ツールは音響信号処理の学習・概念確認を目的とした<strong>サンプル（コンセプト）版</strong>であり、<strong>実務の設計・評価には使用しないでください</strong>。
+      </p>
+      <ul class="gate-list">
+        <li>FFT 振幅スペクトル（片側）と Butterworth 4次オクターブバンドフィルタ（SOS 因果フィルタ）による Leq・Lmax の関係を視覚的に比較する試作ツールです。</li>
+        <li>規格準拠（IEC 61260 / JIS C 1514 等）の検定・実測評価用途を保証するものではありません。</li>
+        <li>以下の「OK（利用を開始）」ボタンを押すことで、計算およびグラフ表示機能が有効になります。</li>
+      </ul>
+      <button id="gate-ok-btn" class="gate-btn" type="button">OK（サンプル版であることを理解して利用を開始）</button>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-shell" class="app-shell locked" aria-hidden="true">
+    <div class="caution-banner">
+      <strong>サンプル（コンセプト）版</strong>
+      <span>本ツールは概念確認用の試作版です。実務の設計・評価には使用しないでください。</span>
+    </div>
+
+    <header>
+      <h1>信号解析比較ツール（FFTレベル／オクターブバンド Leq・Lmax）</h1>
+      <p class="subtitle">
+        Acoustics_public「FFTとの比較」Web版 — 片側 FFT 振幅スペクトルと 4次 Butterworth オクターブバンドフィルタ出力の相互比較
+      </p>
+    </header>
+
+    <section class="controls" aria-label="テスト信号切替">
+      <div class="signal-switcher" role="group" aria-label="入力信号の選択">
+        <button id="btn-sine" class="sig-btn active" type="button" data-signal="sine" disabled>
+          正弦波合成（sine）
+          <small>100 Hz (振幅 1.0) + 1000 Hz (振幅 0.5)</small>
+        </button>
+        <button id="btn-rect" class="sig-btn" type="button" data-signal="rect" disabled>
+          20 ms 矩形波（rect）
+          <small>振幅 1.0・開始 0.25 s・継続 0.02 s</small>
+        </button>
+      </div>
+      <div class="meta-pills">
+        <span class="meta-pill">fs = 48,000 Hz</span>
+        <span class="meta-pill">T = 1.0 s (48,000 pts)</span>
+        <span class="meta-pill">Butterworth 4次 SOS (因果)</span>
+      </div>
+    </section>
+
+    <section class="kpi-grid" aria-label="全体レベル指標">
+      <div class="kpi-card">
+        <div class="kpi-label">全体 RMS レベル（時間領域）</div>
+        <div id="kpi-overall" class="kpi-value accent">--</div>
+        <div id="kpi-overall-sub" class="kpi-sub">dB (re 1.0)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">FFT 全体 RMS レベル（Parseval）</div>
+        <div id="kpi-fft-overall" class="kpi-value ok">--</div>
+        <div id="kpi-fft-diff" class="kpi-sub">Δ = -- dB</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">最大帯域 Leq（フィルタ出力）</div>
+        <div id="kpi-max-leq" class="kpi-value">--</div>
+        <div id="kpi-max-leq-band" class="kpi-sub">帯域: --</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">最大帯域の Lmax − Leq</div>
+        <div id="kpi-crest" class="kpi-value warn">--</div>
+        <div id="kpi-crest-sub" class="kpi-sub">ピーク超過量</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">1. オクターブバンド別 Leq ／ Lmax（Butterworth 4次 SOS）</h2>
+          <span class="panel-desc">帯域端 fc/√2〜fc√2・因果フィルタ sosfilt 相当（緑◆は比較用の FFT 帯域 RMS）</span>
+        </div>
+        <div id="chart-bands" class="plot-box"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">2. FFT 片側振幅スペクトル（RMS 換算レベル）</h2>
+          <span class="panel-desc">Δf = 1 Hz・片側 RMS 振幅 √2|X[k]|/N（DC・Nyquist は |X|/N）の dB 表示</span>
+        </div>
+        <div id="chart-fft" class="plot-box"></div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">3. 帯域別計算結果（dB re 1.0）</h2>
+          <span class="panel-desc">Leq = 20log10(std), Lmax = 20log10(max|y|)</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>帯域 fc</th>
+                <th>Leq (dB)</th>
+                <th>Lmax (dB)</th>
+                <th>Lmax − Leq</th>
+                <th>FFT帯域RMS</th>
+              </tr>
+            </thead>
+            <tbody id="band-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">4. 解析所見の要点</h2>
+          <span id="findings-tag" class="panel-desc">元ノートブック「FFTとの比較」より</span>
+        </div>
+        <ul id="findings-list" class="findings-list"></ul>
+      </div>
+    </section>
+
+    <footer>
+      <span>Butterworth 4次バンドパス SOS（双線形変換）・Bluestein FFT はすべてブラウザ内 JS で自前計算</span>
+      <span>基準値 1.0 (dB re 1.0) / fs = 48,000 Hz</span>
+    </footer>
+  </div>
+
+  <script>
+    (function (global) {
+      "use strict";
+
+      const FS = 48000;
+      const DURATION = 1.0;
+      const N_SAMPLES = Math.round(FS * DURATION);
+      const BANDS = [31.5, 63, 125, 250, 500, 1000, 2000, 4000];
+      const DB_FLOOR = -120;
+
+      // ---------- Complex arithmetic ----------
+      function cAdd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+      function cSub(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+      function cMul(a, b) {
+        return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+      }
+      function cDiv(a, b) {
+        const d = b[0] * b[0] + b[1] * b[1];
+        return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
+      }
+      function cSqrt(a) {
+        const r = Math.hypot(a[0], a[1]);
+        const re = Math.sqrt(Math.max(0, 0.5 * (r + a[0])));
+        const im = Math.sqrt(Math.max(0, 0.5 * (r - a[0])));
+        return [re, a[1] < 0 ? -im : im];
+      }
+
+      // ---------- Butterworth Bandpass SOS via Bilinear Transform ----------
+      // Matches scipy.signal.butter(order, [fl, fh], btype="bandpass", fs=fs, output="sos")
+      function butterBandpassSOS(order, fl, fh, fs) {
+        // 1. Analog Butterworth prototype poles (buttap)
+        const protoPoles = [];
+        for (let k = 0; k < order; k++) {
+          const m = -order + 1 + 2 * k;
+          const theta = (Math.PI * m) / (2 * order);
+          protoPoles.push([-Math.cos(theta), -Math.sin(theta)]);
+        }
+
+        // 2. Frequency pre-warping (prototype fs_p = 2.0 => 2*fs_p = 4.0)
+        const fs2 = 4.0;
+        const wl = fs2 * Math.tan((Math.PI * fl) / fs);
+        const wh = fs2 * Math.tan((Math.PI * fh) / fs);
+        const bw = wh - wl;
+        const w0Sq = wl * wh;
+
+        // 3. Analog lowpass to bandpass (lp2bp_zpk)
+        const bpPoles = [];
+        for (let i = 0; i < protoPoles.length; i++) {
+          const p = [protoPoles[i][0] * (bw * 0.5), protoPoles[i][1] * (bw * 0.5)];
+          const disc = cSqrt(cSub(cMul(p, p), [w0Sq, 0]));
+          bpPoles.push(cAdd(p, disc));
+          bpPoles.push(cSub(p, disc));
+        }
+        const kBp = Math.pow(bw, order);
+
+        // 4. Bilinear transform (bilinear_zpk): s = fs2 * (z - 1) / (z + 1)
+        const zPoles = [];
+        let denProd = [1.0, 0.0];
+        for (let i = 0; i < bpPoles.length; i++) {
+          const p = bpPoles[i];
+          const num = cAdd([fs2, 0], p);
+          const den = cSub([fs2, 0], p);
+          zPoles.push(cDiv(num, den));
+          denProd = cMul(denProd, den);
+        }
+        // order analog zeros at s=0 map to z=+1; order zeros at s=inf map to z=-1
+        const zZeros = [];
+        for (let i = 0; i < order; i++) zZeros.push(1.0);
+        for (let i = 0; i < order; i++) zZeros.push(-1.0);
+
+        const kZ = kBp * (Math.pow(fs2, order) / denProd[0]);
+
+        // 5. Pair conjugate poles & nearest zeros into second-order sections (zpk2sos)
+        // Extract upper-half-plane representatives of conjugate pole pairs
+        const upperPoles = [];
+        for (let i = 0; i < zPoles.length; i++) {
+          if (zPoles[i][1] > 0) {
+            upperPoles.push(zPoles[i]);
+          }
+        }
+        // Sort poles by distance to unit circle (closest first; placed at end of SOS array)
+        upperPoles.sort(function (a, b) {
+          const da = Math.abs(1.0 - Math.hypot(a[0], a[1]));
+          const db = Math.abs(1.0 - Math.hypot(b[0], b[1]));
+          return da - db;
+        });
+
+        const nSections = upperPoles.length;
+        const sos = new Array(nSections);
+        const remainingZeros = zZeros.slice();
+
+        for (let i = 0; i < nSections; i++) {
+          const p = upperPoles[i];
+          // Pick two zeros closest to pole p
+          const chosen = [];
+          for (let c = 0; c < 2; c++) {
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let j = 0; j < remainingZeros.length; j++) {
+              const dist = Math.hypot(p[0] - remainingZeros[j], p[1]);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = j;
+              }
+            }
+            chosen.push(remainingZeros.splice(bestIdx, 1)[0]);
+          }
+          const b0 = 1.0;
+          const b1 = -(chosen[0] + chosen[1]);
+          const b2 = chosen[0] * chosen[1];
+          const a0 = 1.0;
+          const a1 = -2.0 * p[0];
+          const a2 = p[0] * p[0] + p[1] * p[1];
+          // Place highest-Q sections at the end (matching SciPy zpk2sos order)
+          sos[nSections - 1 - i] = [b0, b1, b2, a0, a1, a2];
+        }
+
+        // Apply overall digital gain to the first section
+        sos[0][0] *= kZ;
+        sos[0][1] *= kZ;
+        sos[0][2] *= kZ;
+
+        return sos;
+      }
+
+      // ---------- Causal SOS Filter (Direct Form II Transposed, matching scipy.signal.sosfilt) ----------
+      function sosfilt(sos, x) {
+        const N = x.length;
+        const y = new Float64Array(x);
+        for (let s = 0; s < sos.length; s++) {
+          const b0 = sos[s][0], b1 = sos[s][1], b2 = sos[s][2];
+          const a1 = sos[s][4], a2 = sos[s][5];
+          let z0 = 0.0;
+          let z1 = 0.0;
+          for (let n = 0; n < N; n++) {
+            const xn = y[n];
+            const yn = b0 * xn + z0;
+            z0 = b1 * xn - a1 * yn + z1;
+            z1 = b2 * xn - a2 * yn;
+            y[n] = yn;
+          }
+        }
+        return y;
+      }
+
+      // ---------- Pure-JS Radix-2 FFT & Bluestein Arbitrary-Length Real FFT ----------
+      function fftRadix2(re, im, inverse) {
+        const n = re.length;
+        // Bit-reversal permutation
+        for (let i = 1, j = 0; i < n; i++) {
+          let bit = n >> 1;
+          for (; j & bit; bit >>= 1) {
+            j ^= bit;
+          }
+          j ^= bit;
+          if (i < j) {
+            let t = re[i]; re[i] = re[j]; re[j] = t;
+            t = im[i]; im[i] = im[j]; im[j] = t;
+          }
+        }
+        const sign = inverse ? 1 : -1;
+        for (let len = 2; len <= n; len <<= 1) {
+          const half = len >> 1;
+          const ang = (sign * 2.0 * Math.PI) / len;
+          const wStepRe = Math.cos(ang);
+          const wStepIm = Math.sin(ang);
+          for (let i = 0; i < n; i += len) {
+            let wRe = 1.0;
+            let wIm = 0.0;
+            for (let j = 0; j < half; j++) {
+              const uRe = re[i + j];
+              const uIm = im[i + j];
+              const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
+              const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
+              re[i + j] = uRe + vRe;
+              im[i + j] = uIm + vIm;
+              re[i + j + half] = uRe - vRe;
+              im[i + j + half] = uIm - vIm;
+              const nextRe = wRe * wStepRe - wIm * wStepIm;
+              wIm = wRe * wStepIm + wIm * wStepRe;
+              wRe = nextRe;
+            }
+          }
+        }
+        if (inverse) {
+          const invN = 1.0 / n;
+          for (let i = 0; i < n; i++) {
+            re[i] *= invN;
+            im[i] *= invN;
+          }
+        }
+      }
+
+      // Cache Bluestein chirp tables by length N
+      const bluesteinCache = Object.create(null);
+
+      function getBluesteinPlan(n) {
+        if (bluesteinCache[n]) return bluesteinCache[n];
+        let m = 1;
+        while (m < 2 * n - 1) m <<= 1;
+
+        const cosTable = new Float64Array(n);
+        const sinTable = new Float64Array(n);
+        const twoN = 2 * n;
+        for (let k = 0; k < n; k++) {
+          const mod = (k * k) % twoN;
+          const angle = (Math.PI * mod) / n;
+          cosTable[k] = Math.cos(angle);
+          sinTable[k] = Math.sin(angle);
+        }
+
+        const bRe = new Float64Array(m);
+        const bIm = new Float64Array(m);
+        bRe[0] = cosTable[0];
+        bIm[0] = sinTable[0];
+        for (let k = 1; k < n; k++) {
+          bRe[k] = cosTable[k];
+          bIm[k] = sinTable[k];
+          bRe[m - k] = cosTable[k];
+          bIm[m - k] = sinTable[k];
+        }
+        fftRadix2(bRe, bIm, false);
+
+        const plan = { n: n, m: m, cosTable: cosTable, sinTable: sinTable, bRe: bRe, bIm: bIm };
+        bluesteinCache[n] = plan;
+        return plan;
+      }
+
+      function rfftMagnitude(x) {
+        const n = x.length;
+        const plan = getBluesteinPlan(n);
+        const m = plan.m;
+        const aRe = new Float64Array(m);
+        const aIm = new Float64Array(m);
+        const cosT = plan.cosTable;
+        const sinT = plan.sinTable;
+
+        for (let k = 0; k < n; k++) {
+          aRe[k] = x[k] * cosT[k];
+          aIm[k] = -x[k] * sinT[k];
+        }
+        fftRadix2(aRe, aIm, false);
+
+        const bRe = plan.bRe;
+        const bIm = plan.bIm;
+        for (let k = 0; k < m; k++) {
+          const r = aRe[k] * bRe[k] - aIm[k] * bIm[k];
+          const im = aRe[k] * bIm[k] + aIm[k] * bRe[k];
+          aRe[k] = r;
+          aIm[k] = im;
+        }
+        fftRadix2(aRe, aIm, true);
+
+        const half = Math.floor(n / 2) + 1;
+        const mag = new Float64Array(half);
+        for (let k = 0; k < half; k++) {
+          const re = aRe[k] * cosT[k] + aIm[k] * sinT[k];
+          const im = -aRe[k] * sinT[k] + aIm[k] * cosT[k];
+          mag[k] = Math.hypot(re, im);
+        }
+        return mag;
+      }
+
+      // ---------- Signal Generation & Analysis ----------
+      function generateSignal(kind) {
+        const x = new Float64Array(N_SAMPLES);
+        if (kind === "sine") {
+          const w1 = 2.0 * Math.PI * 100.0 / FS;
+          const w2 = 2.0 * Math.PI * 1000.0 / FS;
+          for (let n = 0; n < N_SAMPLES; n++) {
+            x[n] = Math.sin(w1 * n) + 0.5 * Math.sin(w2 * n);
+          }
+        } else if (kind === "rect") {
+          const start = Math.floor(0.25 * FS);
+          const end = Math.floor(0.27 * FS);
+          for (let n = start; n < end; n++) {
+            x[n] = 1.0;
+          }
+        } else {
+          throw new Error("Unknown signal kind: " + kind);
+        }
+        return x;
+      }
+
+      function computeOverallRmsDb(x) {
+        let sumSq = 0.0;
+        for (let i = 0; i < x.length; i++) {
+          sumSq += x[i] * x[i];
+        }
+        const rms = Math.sqrt(sumSq / x.length);
+        return 20.0 * Math.log10(rms);
+      }
+
+      function computeBandLevels(x, fc) {
+        const fl = fc / Math.SQRT2;
+        const fh = fc * Math.SQRT2;
+        const sos = butterBandpassSOS(4, fl, fh, FS);
+        const y = sosfilt(sos, x);
+
+        let mean = 0.0;
+        let maxAbs = 0.0;
+        for (let i = 0; i < y.length; i++) {
+          const v = y[i];
+          mean += v;
+          const av = Math.abs(v);
+          if (av > maxAbs) maxAbs = av;
+        }
+        mean /= y.length;
+
+        let varSum = 0.0;
+        for (let i = 0; i < y.length; i++) {
+          const d = y[i] - mean;
+          varSum += d * d;
+        }
+        const std = Math.sqrt(varSum / y.length);
+        return {
+          fc: fc,
+          fl: fl,
+          fh: fh,
+          leqDb: 20.0 * Math.log10(std),
+          lmaxDb: 20.0 * Math.log10(maxAbs)
+        };
+      }
+
+      function analyzeSignal(kind) {
+        const x = generateSignal(kind);
+        const overallDb = computeOverallRmsDb(x);
+
+        // Single-sided FFT RMS amplitude spectrum
+        const mag = rfftMagnitude(x);
+        const halfLen = mag.length; // N/2 + 1 = 24001
+        const ampRms = new Float64Array(halfLen);
+        const scaleMid = Math.SQRT2 / N_SAMPLES;
+        const scaleEdge = 1.0 / N_SAMPLES;
+        let parsevalEnergy = 0.0;
+
+        for (let k = 0; k < halfLen; k++) {
+          const val = (k === 0 || k === halfLen - 1) ? mag[k] * scaleEdge : mag[k] * scaleMid;
+          ampRms[k] = val;
+          parsevalEnergy += val * val;
+        }
+        const fftOverallDb = 10.0 * Math.log10(parsevalEnergy);
+
+        // Octave band levels (Butterworth 4th SOS + FFT band RMS reference)
+        const df = FS / N_SAMPLES; // 1 Hz
+        const bands = BANDS.map(function (fc) {
+          const res = computeBandLevels(x, fc);
+          const kLow = Math.max(1, Math.ceil(res.fl / df));
+          const kHigh = Math.min(halfLen - 1, Math.floor(res.fh / df));
+          let bandEnergy = 0.0;
+          for (let k = kLow; k <= kHigh; k++) {
+            bandEnergy += ampRms[k] * ampRms[k];
+          }
+          res.fftBandDb = bandEnergy > 1e-24 ? Math.max(DB_FLOOR, 10.0 * Math.log10(bandEnergy)) : DB_FLOOR;
+          res.diffMaxEq = res.lmaxDb - res.leqDb;
+          return res;
+        });
+
+        return {
+          kind: kind,
+          fs: FS,
+          nSamples: N_SAMPLES,
+          overallDb: overallDb,
+          fftOverallDb: fftOverallDb,
+          bands: bands,
+          ampRms: ampRms,
+          df: df
+        };
+      }
+
+      // Build peak-preserving display points for the FFT spectrum (20 Hz .. 20 kHz)
+      function buildFftPlotSeries(ampRms, df) {
+        const freqs = [];
+        const dbVals = [];
+        const fMin = 20;
+        const fMax = 20000;
+        const kMin = Math.max(1, Math.floor(fMin / df));
+        const kMax = Math.min(ampRms.length - 1, Math.floor(fMax / df));
+
+        // Exact 1 Hz bins up to 1500 Hz (preserves 100 Hz, 1000 Hz, and low-freq sinc detail)
+        const splitK = Math.min(kMax, Math.floor(1500 / df));
+        for (let k = kMin; k <= splitK; k++) {
+          freqs.push(k * df);
+          const v = ampRms[k];
+          dbVals.push(v > 1e-12 ? Math.max(DB_FLOOR, 20.0 * Math.log10(v)) : DB_FLOOR);
+        }
+
+        // Above 1500 Hz, log-spaced max-hold bins (~1200 bins) so spikes & envelopes are preserved cleanly
+        const nLogBins = 1200;
+        const logStart = Math.log10(splitK + 1);
+        const logEnd = Math.log10(kMax);
+        let prevEnd = splitK;
+        for (let b = 0; b < nLogBins; b++) {
+          const endK = Math.min(
+            kMax,
+            Math.max(prevEnd + 1, Math.round(Math.pow(10, logStart + ((b + 1) / nLogBins) * (logEnd - logStart))))
+          );
+          if (prevEnd >= kMax) break;
+          let maxV = -1;
+          let maxK = prevEnd + 1;
+          for (let k = prevEnd + 1; k <= endK; k++) {
+            if (ampRms[k] > maxV) {
+              maxV = ampRms[k];
+              maxK = k;
+            }
+          }
+          freqs.push(maxK * df);
+          dbVals.push(maxV > 1e-12 ? Math.max(DB_FLOOR, 20.0 * Math.log10(maxV)) : DB_FLOOR);
+          prevEnd = endK;
+        }
+        return { freqs: freqs, dbVals: dbVals };
+      }
+
+      // Expose pure DSP API for verification / inspection
+      global.SignalCompareDSP = {
+        FS: FS,
+        BANDS: BANDS,
+        butterBandpassSOS: butterBandpassSOS,
+        sosfilt: sosfilt,
+        rfftMagnitude: rfftMagnitude,
+        generateSignal: generateSignal,
+        computeOverallRmsDb: computeOverallRmsDb,
+        computeBandLevels: computeBandLevels,
+        analyzeSignal: analyzeSignal
+      };
+
+      // ---------- UI Controller (Browser Only) ----------
+      if (typeof document === "undefined") {
+        return;
+      }
+
+      const analysisCache = Object.create(null);
+      let unlocked = false;
+      let currentSignal = "sine";
+
+      function getAnalysis(kind) {
+        if (!analysisCache[kind]) {
+          analysisCache[kind] = analyzeSignal(kind);
+        }
+        return analysisCache[kind];
+      }
+
+      function fmtDb(v, digits) {
+        const d = typeof digits === "number" ? digits : 2;
+        return (v >= 0 ? "+" : "") + v.toFixed(d);
+      }
+
+      function renderFindings(res) {
+        const list = document.getElementById("findings-list");
+        const tag = document.getElementById("findings-tag");
+
+        const b125 = res.bands.find(function (b) { return b.fc === 125; });
+        const b1000 = res.bands.find(function (b) { return b.fc === 1000; });
+        const b31 = res.bands.find(function (b) { return b.fc === 31.5; });
+
+        let items;
+        if (res.kind === "sine") {
+          tag.textContent = "選択中: 正弦波合成（定常信号）";
+          items = [
+            {
+              cls: "ok-border",
+              title: "1. FFT の RMS レベルと Leq はほぼ一致する",
+              body:
+                "全体 RMS（" + res.overallDb.toFixed(2) + " dB）は時間領域と FFT（Parseval）で完全に一致します。" +
+                "また、1000 Hz 成分（FFT RMS = -9.03 dB）は 1000 Hz 帯 Leq（" + b1000.leqDb.toFixed(2) + " dB）とほぼ一致し、" +
+                "100 Hz 成分（-3.01 dB）も 125 Hz 帯 Leq（" + b125.leqDb.toFixed(2) + " dB）と近い値になります（帯域端付近のためわずかに減衰）。"
+            },
+            {
+              cls: "warn-border",
+              title: "2. フィルタ後の最大値（Lmax）は平均（Leq）より約 3〜4 dB 大きい",
+              body:
+                "正弦波はピーク値が RMS より理論上 +3.01 dB 高く、さらに因果フィルタ開始時の過渡応答が加わるため、" +
+                "主成分帯域の Lmax − Leq は 125 Hz 帯で <strong>+" + b125.diffMaxEq.toFixed(2) + " dB</strong>、" +
+                "1000 Hz 帯で <strong>+" + b1000.diffMaxEq.toFixed(2) + " dB</strong> となります。"
+            },
+            {
+              cls: "",
+              title: "3. 信号成分がない帯域でもフィルタの裾と過渡応答が残る",
+              body:
+                "100 Hz・1000 Hz 以外の帯域でも Butterworth フィルタの有限な遮断傾きと立ち上がり過渡応答により、" +
+                "Lmax は Leq より 8〜35 dB 程度大きく現れます。"
+            }
+          ];
+        } else {
+          tag.textContent = "選択中: 20 ms 矩形波（衝撃・非定常信号）";
+          items = [
+            {
+              cls: "ok-border",
+              title: "1. 非定常信号でも FFT 帯域 RMS と Leq は整合する",
+              body:
+                "全体 RMS（" + res.overallDb.toFixed(2) + " dB）は時間領域と FFT で一致します。" +
+                "20 ms パルスの sinc 型スペクトルが広がる各オクターブ帯域でも、FFT 帯域 RMS とフィルタ出力の Leq は概ね対応します。"
+            },
+            {
+              cls: "warn-border",
+              title: "2. 衝撃信号では Lmax が Leq より大幅に大きくなる",
+              body:
+                "エネルギーが 1 秒のうち 20 ms に集中するため、時間平均である Leq は低くなる一方、Lmax はパルス通過時の瞬時応答を捉えます。" +
+                "そのため Lmax − Leq は 31.5 Hz 帯で <strong>+" + b31.diffMaxEq.toFixed(2) + " dB</strong>、" +
+                "1000 Hz 帯で <strong>+" + b1000.diffMaxEq.toFixed(2) + " dB</strong> と、定常正弦波（3〜4 dB）に比べ極めて大きな差が生じます。"
+            },
+            {
+              cls: "",
+              title: "3. 解析指標（Leq と Lmax）の使い分け",
+              body:
+                "帯域が高くなるほど矩形波のエネルギー密度が低下して Leq は -3 dB/oct 程度で下がりますが、" +
+                "ステップ立ち上がり・立ち下がりのインパルス応答により Lmax は 125 Hz 以上で約 -12.1 dB にほぼ一定となります。"
+            }
+          ];
+        }
+
+        list.innerHTML = items.map(function (it) {
+          return (
+            '<li class="finding-item ' + it.cls + '">' +
+              '<div class="finding-title">' + it.title + '</div>' +
+              '<p class="finding-body">' + it.body + '</p>' +
+            '</li>'
+          );
+        }).join("");
+      }
+
+      function renderUI(kind) {
+        if (!unlocked) return;
+        currentSignal = kind;
+
+        document.querySelectorAll(".sig-btn").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-signal") === kind);
+        });
+
+        const res = getAnalysis(kind);
+
+        // KPI cards
+        document.getElementById("kpi-overall").textContent = res.overallDb.toFixed(2) + " dB";
+        document.getElementById("kpi-overall-sub").textContent = "精確値: " + res.overallDb.toFixed(4) + " dB re 1.0";
+
+        document.getElementById("kpi-fft-overall").textContent = res.fftOverallDb.toFixed(2) + " dB";
+        const diffParseval = Math.abs(res.fftOverallDb - res.overallDb);
+        document.getElementById("kpi-fft-diff").textContent = "時間領域との差: " + diffParseval.toFixed(4) + " dB";
+
+        // Dominant band (highest Leq)
+        let dom = res.bands[0];
+        for (let i = 1; i < res.bands.length; i++) {
+          if (res.bands[i].leqDb > dom.leqDb) dom = res.bands[i];
+        }
+        document.getElementById("kpi-max-leq").textContent = dom.leqDb.toFixed(2) + " dB";
+        document.getElementById("kpi-max-leq-band").textContent = "帯域: " + dom.fc + " Hz (Lmax " + dom.lmaxDb.toFixed(2) + " dB)";
+
+        document.getElementById("kpi-crest").textContent = "+" + dom.diffMaxEq.toFixed(2) + " dB";
+        document.getElementById("kpi-crest-sub").textContent =
+          dom.fc + " Hz 帯（" + (kind === "sine" ? "定常波: 約3〜4 dB" : "衝撃波: 大幅超過") + "）";
+
+        // Table
+        const tbody = document.getElementById("band-table-body");
+        tbody.innerHTML = res.bands.map(function (b) {
+          const fftCell = b.fftBandDb <= DB_FLOOR ? "&lt; " + DB_FLOOR : b.fftBandDb.toFixed(2);
+          return (
+            "<tr>" +
+              '<td class="td-band">' + b.fc + " Hz</td>" +
+              '<td class="td-leq">' + b.leqDb.toFixed(2) + "</td>" +
+              '<td class="td-lmax">' + b.lmaxDb.toFixed(2) + "</td>" +
+              "<td>" + fmtDb(b.diffMaxEq, 2) + "</td>" +
+              '<td class="td-fft">' + fftCell + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        // Findings
+        renderFindings(res);
+
+        // Plotly charts
+        if (typeof Plotly === "undefined") return;
+
+        const darkLayoutBase = {
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: "#0f1724",
+          font: { color: "#cbd5e1", family: "-apple-system, BlinkMacSystemFont, 'Noto Sans JP', sans-serif", size: 12 },
+          margin: { l: 58, r: 22, t: 18, b: 48 },
+          legend: { orientation: "h", x: 0, y: 1.13, bgcolor: "rgba(0,0,0,0)" },
+          hovermode: "x unified"
+        };
+
+        // Chart 1: Octave Band Bar Chart (bars rise upward from yMinBand so taller = louder)
+        const bandLabels = res.bands.map(function (b) { return String(b.fc); });
+        const leqVals = res.bands.map(function (b) { return b.leqDb; });
+        const lmaxVals = res.bands.map(function (b) { return b.lmaxDb; });
+        const minBandVal = Math.min.apply(null, leqVals.concat(lmaxVals));
+        const yMinBand = Math.floor((minBandVal - 8) / 10) * 10;
+        const yMaxBand = Math.ceil((Math.max(0, Math.max.apply(null, lmaxVals)) + 5) / 5) * 5;
+        const fftBandPlotVals = res.bands.map(function (b) {
+          return b.fftBandDb > yMinBand ? b.fftBandDb : null;
+        });
+
+        const bandTraces = [
+          {
+            type: "bar",
+            name: "Leq (Butterworth SOS)",
+            x: bandLabels,
+            base: yMinBand,
+            y: leqVals.map(function (v) { return v - yMinBand; }),
+            customdata: leqVals,
+            marker: { color: "#38bdf8", line: { color: "#0284c7", width: 1 } },
+            hovertemplate: "Leq: %{customdata:.2f} dB<extra></extra>"
+          },
+          {
+            type: "bar",
+            name: "Lmax (フィルタ後最大値)",
+            x: bandLabels,
+            base: yMinBand,
+            y: lmaxVals.map(function (v) { return v - yMinBand; }),
+            customdata: lmaxVals,
+            marker: { color: "#f59e0b", line: { color: "#d97706", width: 1 } },
+            hovertemplate: "Lmax: %{customdata:.2f} dB<extra></extra>"
+          },
+          {
+            type: "scatter",
+            mode: "markers",
+            name: "FFT 帯域 RMS（比較用）",
+            x: bandLabels,
+            y: fftBandPlotVals,
+            marker: { color: "#34d399", symbol: "diamond", size: 9, line: { color: "#064e3b", width: 1 } },
+            hovertemplate: "FFT帯域RMS: %{y:.2f} dB<extra></extra>"
+          }
+        ];
+
+        const bandLayout = Object.assign({}, darkLayoutBase, {
+          barmode: "group",
+          bargap: 0.22,
+          bargroupgap: 0.08,
+          xaxis: {
+            title: { text: "オクターブバンド中心周波数 [Hz]", standoff: 8 },
+            type: "category",
+            gridcolor: "#1e293b",
+            linecolor: "#334155"
+          },
+          yaxis: {
+            title: { text: "レベル [dB re 1.0]" },
+            range: [yMinBand, yMaxBand],
+            gridcolor: "#1e293b",
+            zerolinecolor: "#475569"
+          }
+        });
+
+        Plotly.react("chart-bands", bandTraces, bandLayout, { responsive: true, displayModeBar: false });
+
+        // Chart 2: Single-sided FFT Spectrum
+        const fftSeries = buildFftPlotSeries(res.ampRms, res.df);
+        const fftTraces = [
+          {
+            type: "scatter",
+            mode: "lines",
+            name: "FFT 片側 RMS スペクトル",
+            x: fftSeries.freqs,
+            y: fftSeries.dbVals,
+            line: { color: "#38bdf8", width: 1.5 },
+            hovertemplate: "%{x:.0f} Hz: %{y:.2f} dB<extra></extra>"
+          },
+          {
+            type: "scatter",
+            mode: "lines",
+            name: "全体 RMS レベル (" + res.overallDb.toFixed(2) + " dB)",
+            x: [20, 20000],
+            y: [res.overallDb, res.overallDb],
+            line: { color: "#34d399", width: 1.3, dash: "dash" },
+            hovertemplate: "全体RMS: %{y:.2f} dB<extra></extra>"
+          }
+        ];
+
+        const fftLayout = Object.assign({}, darkLayoutBase, {
+          hovermode: "closest",
+          xaxis: {
+            title: { text: "周波数 [Hz]（対数軸）", standoff: 8 },
+            type: "log",
+            range: [Math.log10(20), Math.log10(20000)],
+            tickvals: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+            ticktext: ["31.5", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"],
+            gridcolor: "#1e293b",
+            linecolor: "#334155"
+          },
+          yaxis: {
+            title: { text: "振幅レベル [dB re 1.0]" },
+            range: [kind === "sine" ? -110 : -95, 6],
+            gridcolor: "#1e293b",
+            zerolinecolor: "#475569"
+          }
+        });
+
+        Plotly.react("chart-fft", fftTraces, fftLayout, { responsive: true, displayModeBar: false });
+      }
+
+      // Wire up Disclaimer Gate & Signal Buttons
+      document.addEventListener("DOMContentLoaded", function () {
+        const gateOverlay = document.getElementById("gate-overlay");
+        const gateBtn = document.getElementById("gate-ok-btn");
+        const appShell = document.getElementById("app-shell");
+        const sigBtns = document.querySelectorAll(".sig-btn");
+
+        gateBtn.addEventListener("click", function () {
+          unlocked = true;
+          gateOverlay.classList.add("hidden");
+          appShell.classList.remove("locked");
+          appShell.removeAttribute("aria-hidden");
+          sigBtns.forEach(function (b) { b.disabled = false; });
+          renderUI(currentSignal);
+        });
+
+        sigBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            if (!unlocked) return;
+            const kind = btn.getAttribute("data-signal");
+            if (kind && kind !== currentSignal) {
+              renderUI(kind);
+            }
+          });
+        });
+      });
+    })(typeof window !== "undefined" ? window : globalThis);
+  </script>
+</body>
+</html>
