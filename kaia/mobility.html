@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<!--
+  有限平板の駆動点モビリティ計算ツール（サンプル／コンセプト版）
+  注意: 本ツールはサンプル（コンセプト）版であり、実務の設計・評価には使用しないでください。
+  原版: Functionlist / su_FiniteMobility_point（単純支持矩形板のモード和による有限モビリティ＋無限板モビリティ）
+-->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>有限平板の駆動点モビリティ計算ツール（サンプル版）</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1c222b;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.4);
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.12);
+      --ok: #34d399;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Disclaimer Gate Modal */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(6, 9, 14, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .gate-overlay.hidden {
+      display: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--warn-border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .gate-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+      margin-bottom: 12px;
+    }
+
+    .gate-card h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      color: var(--text);
+    }
+
+    .gate-card p {
+      margin: 0 0 12px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .gate-card strong {
+      color: var(--text);
+    }
+
+    .gate-note {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 14px 0 20px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .gate-note ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+
+    .gate-note li {
+      margin-bottom: 4px;
+    }
+
+    .gate-btn {
+      width: 100%;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #06131c;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .gate-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .gate-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Top persistent notice banner */
+    .sample-banner {
+      background: var(--warn-bg);
+      border-bottom: 1px solid var(--warn-border);
+      color: #fcd34d;
+      font-size: 12.5px;
+      padding: 8px 16px;
+      text-align: center;
+    }
+
+    .sample-banner strong {
+      color: #fde68a;
+    }
+
+    /* Main layout */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 18px 40px;
+    }
+
+    header.app-header {
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    header.app-header h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    header.app-header .subtitle {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .ref-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .grid-main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 14px 0 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-label:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .field label .unit {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #6e7681;
+    }
+
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+    }
+
+    .field input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Plate diagram */
+    .plate-preview {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .plate-preview-caption {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .plate-svg {
+      width: 100%;
+      height: 118px;
+      display: block;
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 12px;
+      padding: 9px 11px;
+      border-radius: 6px;
+      background: var(--danger-bg);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: var(--danger);
+      font-size: 12.5px;
+    }
+
+    .error-box.visible {
+      display: block;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 96px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #252d38;
+      border-color: #485260;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #06131c;
+      font-weight: 700;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Right column: KPIs + Plot + Formula */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .kpi-value.accent {
+      color: var(--accent);
+    }
+
+    .kpi-value.warn {
+      color: var(--warn);
+    }
+
+    .chart-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .toggle-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .toggle-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .toggle-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #plot-container {
+      width: 100%;
+      height: 460px;
+    }
+
+    .plot-fallback {
+      display: none;
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+
+    .plot-fallback.visible {
+      display: block;
+    }
+
+    .sample-table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    table.summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+
+    table.summary-table th,
+    table.summary-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+
+    table.summary-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-family: var(--sans);
+      font-size: 12px;
+    }
+
+    table.summary-table th:first-child,
+    table.summary-table td:first-child {
+      text-align: left;
+    }
+
+    details.formula-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+
+    details.formula-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.formula-box summary::after {
+      content: "＋";
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    details.formula-box[open] summary::after {
+      content: "－";
+    }
+
+    .formula-content {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .formula-block {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      color: #c9d1d9;
+      overflow-x: auto;
+      margin: 8px 0;
+      white-space: pre;
+    }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Disclaimer Gate (must click OK before using calculation features) -->
+  <div id="disclaimer-gate" class="gate-overlay" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="gate-card">
+      <div class="gate-badge">SAMPLE / CONCEPT VERSION</div>
+      <h2 id="gate-title">ご利用前の確認（免責事項）</h2>
+      <p>
+        本ツールは<strong>サンプル（コンセプト）版</strong>であり、<strong>実務の設計・評価には使用しないでください</strong>。
+      </p>
+      <div class="gate-note">
+        <strong>対象モデルと前提条件</strong>
+        <ul>
+          <li>単純支持矩形平板のモード重ね合わせ法による駆動点モビリティ（有限板）および無限板モビリティを計算します。</li>
+          <li>損失係数は Functionlist 原版（<code>su_FiniteMobility_point</code>）に準拠し、<code>η = 0.005 + 0.3 · f<sup>-0.5</sup></code> を使用しています。</li>
+          <li>本ツールの計算結果の利用によって生じた損害等について、作者は一切の責任を負いません。</li>
+        </ul>
+      </div>
+      <button id="gate-ok-btn" class="gate-btn" type="button">OK（上記を理解して利用する）</button>
+    </div>
+  </div>
+
+  <!-- Persistent top sample warning -->
+  <div class="sample-banner">
+    <strong>注意（サンプル／コンセプト版）：</strong>本ツールは検証・学習用のサンプル実装です。実務の設計・評価には使用しないでください。
+  </div>
+
+  <!-- Main Application (inert until gate is accepted) -->
+  <div id="app-root" class="container" inert aria-hidden="true">
+    <header class="app-header">
+      <div>
+        <h1>有限平板の駆動点モビリティ計算ツール</h1>
+        <p class="subtitle">単純支持矩形板のモード和による有限モビリティと無限板モビリティの周波数特性</p>
+      </div>
+      <span class="ref-tag">Ref: su_FiniteMobility_point</span>
+    </header>
+
+    <div class="grid-main">
+      <!-- Left panel: Parameters -->
+      <aside class="card" aria-label="入力パラメータ">
+        <h2 class="card-title">
+          <span>入力パラメータ</span>
+        </h2>
+
+        <form id="param-form" novalidate>
+          <div class="section-label">平板寸法・物性</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="in-Lx">板寸法 Lx <span class="unit">m</span></label>
+              <input id="in-Lx" name="Lx" type="number" step="any" min="0.01" value="6" disabled />
+            </div>
+            <div class="field">
+              <label for="in-Ly">板寸法 Ly <span class="unit">m</span></label>
+              <input id="in-Ly" name="Ly" type="number" step="any" min="0.01" value="4" disabled />
+            </div>
+            <div class="field">
+              <label for="in-h">板厚 h <span class="unit">m</span></label>
+              <input id="in-h" name="h" type="number" step="any" min="0.001" value="0.212" disabled />
+            </div>
+            <div class="field">
+              <label for="in-rho">密度 ρ <span class="unit">kg/m³</span></label>
+              <input id="in-rho" name="rho" type="number" step="any" min="1" value="2400" disabled />
+            </div>
+            <div class="field full">
+              <label for="in-cL">縦波速度 cL <span class="unit">m/s</span></label>
+              <input id="in-cL" name="cL" type="number" step="any" min="1" value="3375.8" disabled />
+            </div>
+          </div>
+
+          <div class="section-label">加振点座標</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="in-x">加振点 x <span class="unit">m</span></label>
+              <input id="in-x" name="x" type="number" step="any" min="0" value="1.5" disabled />
+            </div>
+            <div class="field">
+              <label for="in-y">加振点 y <span class="unit">m</span></label>
+              <input id="in-y" name="y" type="number" step="any" min="0" value="1.0" disabled />
+            </div>
+          </div>
+
+          <div class="plate-preview" aria-label="平板と加振点の位置模式図">
+            <div class="plate-preview-caption">
+              <span>平板・加振点配置</span>
+              <span id="plate-coord-label">(x, y) = (1.50, 1.00) m</span>
+            </div>
+            <svg id="plate-svg" class="plate-svg" viewBox="0 0 260 110" role="img" aria-label="平板上の加振点位置"></svg>
+          </div>
+
+          <div class="section-label">計算条件</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="in-Nummode">モード数 Nummode <span class="unit">上限</span></label>
+              <input id="in-Nummode" name="Nummode" type="number" step="1" min="2" max="200" value="30" disabled />
+            </div>
+            <div class="field">
+              <label for="in-fmax">上限周波数 fmax <span class="unit">Hz</span></label>
+              <input id="in-fmax" name="fmax" type="number" step="1" min="1" max="5000" value="500" disabled />
+            </div>
+          </div>
+
+          <div id="error-box" class="error-box" role="alert"></div>
+
+          <div class="btn-row">
+            <button id="btn-calc" class="btn primary" type="submit" disabled>計算実行</button>
+            <button id="btn-reset" class="btn" type="button" disabled>初期値に戻す</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-csv" class="btn" type="button" disabled>CSVダウンロード</button>
+          </div>
+        </form>
+      </aside>
+
+      <!-- Right panel: Results -->
+      <main class="right-col">
+        <section class="kpi-grid" aria-label="主要計算結果">
+          <div class="kpi-card">
+            <div class="kpi-label">無限板モビリティ L<sub>Y,∞</sub></div>
+            <div id="kpi-inf-db" class="kpi-value warn">-- dB</div>
+            <div id="kpi-inf-abs" class="kpi-sub">|Y∞| = -- m/(N·s)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">有限板ピーク値（最大）</div>
+            <div id="kpi-peak-db" class="kpi-value accent">-- dB</div>
+            <div id="kpi-peak-freq" class="kpi-sub">f = -- Hz</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">基本固有振動数 f<sub>1,1</sub></div>
+            <div id="kpi-f11" class="kpi-value">-- Hz</div>
+            <div id="kpi-modes" class="kpi-sub">計算モード: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">周波数範囲 / 計算時間</div>
+            <div id="kpi-range" class="kpi-value">-- Hz</div>
+            <div id="kpi-time" class="kpi-sub">-- ms</div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="モビリティレベル周波数特性グラフ">
+          <div class="chart-toolbar">
+            <h2 class="card-title" style="margin: 0;">モビリティレベル 20·log<sub>10</sub>|Y| (dB)</h2>
+            <div class="toggle-group" role="group" aria-label="周波数軸スケール">
+              <button id="axis-linear" class="toggle-btn active" type="button" disabled>線形軸</button>
+              <button id="axis-log" class="toggle-btn" type="button" disabled>対数軸</button>
+            </div>
+          </div>
+          <div id="plot-container"></div>
+          <div id="plot-fallback" class="plot-fallback">
+            Plotly CDN を読み込めなかったためグラフを描画できません。計算結果の数値表および CSV ダウンロードは利用可能です。
+          </div>
+
+          <div class="sample-table-wrap">
+            <table class="summary-table" aria-label="代表周波数における計算値">
+              <thead>
+                <tr>
+                  <th>代表周波数 (Hz)</th>
+                  <th>有限板 L<sub>Y</sub> (dB)</th>
+                  <th>無限板 L<sub>Y,∞</sub> (dB)</th>
+                  <th>差分 (dB)</th>
+                  <th>損失係数 η</th>
+                </tr>
+              </thead>
+              <tbody id="sample-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <details class="formula-box">
+          <summary>計算式・モデル仕様（Functionlist: su_FiniteMobility_point 準拠）</summary>
+          <div class="formula-content">
+            <p style="margin-top: 0;">
+              周波数 <code>f = 1 .. fmax</code>（1 Hz 刻み）、角振動数 <code>ω = 2πf</code> に対して、単純支持矩形板の駆動点モビリティをモード和で計算します。
+            </p>
+            <div class="formula-block">η(f)       = 0.005 + 0.3 · f^(-0.5)
+ψ_pq^2     = [ sin(p·π·x / Lx) · sin(q·π·y / Ly) ]^2
+ω_pq^2     = [ (2·π^2·cL·h) / (4·√3) · ( (p/Lx)^2 + (q/Ly)^2 ) ]^2
+Y_finite   = (j · 4·ω / (ρ·h·Lx·Ly)) · Σ_{p=0..N-1} Σ_{q=0..N-1} [ ψ_pq^2 / (ω_pq^2·(1 + j·η) - ω^2) ]
+Y_infinite = 1 / (2.3 · ρ · cL · h^2)
+L_Y (dB)   = 20 · log10(|Y|)   [re 1 m/(N·s)]</div>
+            <p style="margin-bottom: 0;">
+              ※ 原版 Python 実装の <code>range(0, Nummode)</code> に合わせて <code>p, q ∈ {0, 1, ..., Nummode - 1}</code> を加算します（<code>p = 0</code> または <code>q = 0</code> は <code>ψ_pq = 0</code> のため寄与ゼロ）。
+            </p>
+          </div>
+        </details>
+      </main>
+    </div>
+
+    <footer>
+      <span>有限平板の駆動点モビリティ計算ツール（サンプル／コンセプト版）</span>
+      <span>基準値: 20·log10|Y| [dB re 1 m/(N·s)]</span>
+    </footer>
+  </div>
+
+  <!-- Pure calculation core (no DOM dependencies; directly testable in Node) -->
+  <script id="mobility-core">
+    (function (globalScope) {
+      "use strict";
+
+      const DEFAULT_PARAMS = Object.freeze({
+        Lx: 6,
+        Ly: 4,
+        h: 0.212,
+        rho: 2400,
+        cL: 3375.8,
+        Nummode: 30,
+        fmax: 500,
+        x: 1.5,
+        y: 1.0,
+      });
+
+      /**
+       * Validate calculation parameters.
+       * @param {object} p
+       * @returns {string[]} List of Japanese validation error messages (empty if valid)
+       */
+      function validateParams(p) {
+        const errors = [];
+        const isPos = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+        if (!isPos(p.Lx)) errors.push("板寸法 Lx は正の数値で入力してください。");
+        if (!isPos(p.Ly)) errors.push("板寸法 Ly は正の数値で入力してください。");
+        if (!isPos(p.h)) errors.push("板厚 h は正の数値で入力してください。");
+        if (!isPos(p.rho)) errors.push("密度 ρ は正の数値で入力してください。");
+        if (!isPos(p.cL)) errors.push("縦波速度 cL は正の数値で入力してください。");
+
+        if (!Number.isInteger(p.Nummode) || p.Nummode < 2 || p.Nummode > 200) {
+          errors.push("モード数 Nummode は 2〜200 の整数で入力してください。");
+        }
+        if (!Number.isInteger(p.fmax) || p.fmax < 1 || p.fmax > 5000) {
+          errors.push("上限周波数 fmax は 1〜5000 の整数 (Hz) で入力してください。");
+        }
+        if (isPos(p.Lx) && (!Number.isFinite(p.x) || p.x <= 0 || p.x >= p.Lx)) {
+          errors.push("加振点 x は 0 < x < Lx の範囲で入力してください（境界上は節のため Y = 0）。");
+        }
+        if (isPos(p.Ly) && (!Number.isFinite(p.y) || p.y <= 0 || p.y >= p.Ly)) {
+          errors.push("加振点 y は 0 < y < Ly の範囲で入力してください（境界上は節のため Y = 0）。");
+        }
+        return errors;
+      }
+
+      /**
+       * Driving-point finite & infinite mobility of a simply supported rectangular plate.
+       * Faithful port of Functionlist `su_FiniteMobility_point`.
+       *
+       * @param {object} params - { Lx, Ly, h, rho, cL, Nummode, fmax, x, y }
+       * @returns {object}
+       */
+      function computeFiniteMobility(params) {
+        const { Lx, Ly, h, rho, cL, Nummode, fmax, x, y } = params;
+        const pi = Math.PI;
+        const rhos = rho * h;
+        const S = Lx * Ly;
+
+        // Bending stiffness coefficient: (2 * pi^2 * cL * h) / (4 * sqrt(3))
+        const bendCoeff = (2 * pi * pi * cL * h) / (4 * Math.sqrt(3));
+
+        // Modes p = 1..Nummode-1, q = 1..Nummode-1
+        // Equivalent to Python range(0, Nummode) since p=0 or q=0 gives sin(0) = 0 -> psipqsq = 0.
+        const nAxis = Math.max(0, Nummode - 1);
+        const modeCount = nAxis * nAxis;
+        const psipqsq = new Float64Array(modeCount);
+        const omegapqsq = new Float64Array(modeCount);
+
+        let idx = 0;
+        for (let p = 1; p < Nummode; p++) {
+          const sinP = Math.sin((p * pi * x) / Lx);
+          const pTerm = (p / Lx) * (p / Lx);
+          for (let q = 1; q < Nummode; q++) {
+            const sinQ = Math.sin((q * pi * y) / Ly);
+            const psi = sinP * sinQ;
+            psipqsq[idx] = psi * psi;
+            const qTerm = (q / Ly) * (q / Ly);
+            const wpq = bendCoeff * (pTerm + qTerm);
+            omegapqsq[idx] = wpq * wpq;
+            idx++;
+          }
+        }
+
+        const freq = new Array(fmax);
+        const etaArr = new Array(fmax);
+        const finiteRe = new Array(fmax);
+        const finiteIm = new Array(fmax);
+        const finiteAbs = new Array(fmax);
+        const finiteDb = new Array(fmax);
+
+        const infiniteAbs = 1 / (2.3 * rho * cL * h * h);
+        const infiniteDb = 20 * Math.log10(infiniteAbs);
+        const preFactor = 4 / (rhos * S);
+
+        let peakDb = -Infinity;
+        let peakFreq = 1;
+
+        for (let fi = 0; fi < fmax; fi++) {
+          const f = fi + 1;
+          const omega = 2 * pi * f;
+          const omegaSq = omega * omega;
+          const eta = 0.005 + 0.3 * Math.pow(f, -0.5);
+
+          let sumRe = 0;
+          let sumIm = 0;
+
+          for (let m = 0; m < modeCount; m++) {
+            const psi2 = psipqsq[m];
+            const w2 = omegapqsq[m];
+            const denomRe = w2 - omegaSq;
+            const denomIm = w2 * eta;
+            const denomMag2 = denomRe * denomRe + denomIm * denomIm;
+            sumRe += (psi2 * denomRe) / denomMag2;
+            sumIm += (-psi2 * denomIm) / denomMag2;
+          }
+
+          // left1 = j * (4 * omega / (rhos * S))
+          // Y = (j * leftIm) * (sumRe + j * sumIm) = (-leftIm * sumIm) + j * (leftIm * sumRe)
+          const leftIm = preFactor * omega;
+          const yRe = -leftIm * sumIm;
+          const yIm = leftIm * sumRe;
+          const yAbs = Math.hypot(yRe, yIm);
+          const yDb = yAbs > 0 ? 20 * Math.log10(yAbs) : -Infinity;
+
+          freq[fi] = f;
+          etaArr[fi] = eta;
+          finiteRe[fi] = yRe;
+          finiteIm[fi] = yIm;
+          finiteAbs[fi] = yAbs;
+          finiteDb[fi] = yDb;
+
+          if (yDb > peakDb) {
+            peakDb = yDb;
+            peakFreq = f;
+          }
+        }
+
+        const f11 = (bendCoeff * (1 / (Lx * Lx) + 1 / (Ly * Ly))) / (2 * pi);
+
+        return {
+          freq,
+          eta: etaArr,
+          finiteRe,
+          finiteIm,
+          finiteAbs,
+          finiteDb,
+          infiniteAbs,
+          infiniteDb,
+          peakDb,
+          peakFreq,
+          f11,
+          activeModes: modeCount,
+        };
+      }
+
+      const api = {
+        DEFAULT_PARAMS,
+        validateParams,
+        computeFiniteMobility,
+      };
+
+      globalScope.MobilityCore = api;
+      if (typeof module !== "undefined" && module.exports) {
+        module.exports = api;
+      }
+    })(typeof window !== "undefined" ? window : globalThis);
+  </script>
+
+  <!-- UI Controller -->
+  <script>
+    (function () {
+      "use strict";
+
+      const { DEFAULT_PARAMS, validateParams, computeFiniteMobility } = window.MobilityCore;
+
+      let gateAccepted = false;
+      let axisType = "linear";
+      let lastParams = null;
+      let lastResult = null;
+
+      const gateOverlay = document.getElementById("disclaimer-gate");
+      const gateOkBtn = document.getElementById("gate-ok-btn");
+      const appRoot = document.getElementById("app-root");
+      const paramForm = document.getElementById("param-form");
+      const errorBox = document.getElementById("error-box");
+      const btnCalc = document.getElementById("btn-calc");
+      const btnReset = document.getElementById("btn-reset");
+      const btnCsv = document.getElementById("btn-csv");
+      const btnAxisLinear = document.getElementById("axis-linear");
+      const btnAxisLog = document.getElementById("axis-log");
+      const plotContainer = document.getElementById("plot-container");
+      const plotFallback = document.getElementById("plot-fallback");
+      const sampleTbody = document.getElementById("sample-tbody");
+      const plateSvg = document.getElementById("plate-svg");
+      const plateCoordLabel = document.getElementById("plate-coord-label");
+
+      const fieldIds = ["Lx", "Ly", "h", "rho", "cL", "Nummode", "fmax", "x", "y"];
+      const inputs = {};
+      for (const key of fieldIds) {
+        inputs[key] = document.getElementById("in-" + key);
+      }
+
+      function setControlsEnabled(enabled) {
+        for (const key of fieldIds) {
+          inputs[key].disabled = !enabled;
+        }
+        btnCalc.disabled = !enabled;
+        btnReset.disabled = !enabled;
+        btnCsv.disabled = !enabled;
+        btnAxisLinear.disabled = !enabled;
+        btnAxisLog.disabled = !enabled;
+      }
+
+      function readParams() {
+        return {
+          Lx: Number(inputs.Lx.value),
+          Ly: Number(inputs.Ly.value),
+          h: Number(inputs.h.value),
+          rho: Number(inputs.rho.value),
+          cL: Number(inputs.cL.value),
+          Nummode: Number(inputs.Nummode.value),
+          fmax: Number(inputs.fmax.value),
+          x: Number(inputs.x.value),
+          y: Number(inputs.y.value),
+        };
+      }
+
+      function writeParams(p) {
+        for (const key of fieldIds) {
+          inputs[key].value = String(p[key]);
+        }
+        updatePlateDiagram(p);
+      }
+
+      function showErrors(errors) {
+        if (errors.length === 0) {
+          errorBox.classList.remove("visible");
+          errorBox.innerHTML = "";
+        } else {
+          errorBox.classList.add("visible");
+          errorBox.innerHTML = errors.map((e) => "<div>• " + e + "</div>").join("");
+        }
+      }
+
+      function updatePlateDiagram(p) {
+        const Lx = Number.isFinite(p.Lx) && p.Lx > 0 ? p.Lx : 6;
+        const Ly = Number.isFinite(p.Ly) && p.Ly > 0 ? p.Ly : 4;
+        const x = Number.isFinite(p.x) ? p.x : 0;
+        const y = Number.isFinite(p.y) ? p.y : 0;
+
+        plateCoordLabel.textContent = `(x, y) = (${x.toFixed(2)}, ${y.toFixed(2)}) m`;
+
+        const vw = 260;
+        const vh = 110;
+        const padX = 28;
+        const padY = 18;
+        const maxW = vw - padX * 2;
+        const maxH = vh - padY * 2;
+        const scale = Math.min(maxW / Lx, maxH / Ly);
+        const rw = Lx * scale;
+        const rh = Ly * scale;
+        const ox = (vw - rw) / 2;
+        const oy = (vh - rh) / 2;
+
+        const px = ox + Math.max(0, Math.min(Lx, x)) * scale;
+        const py = oy + rh - Math.max(0, Math.min(Ly, y)) * scale;
+        const inBounds = x > 0 && x < Lx && y > 0 && y < Ly;
+        const dotColor = inBounds ? "#38bdf8" : "#f87171";
+
+        plateSvg.innerHTML = `
+          <rect x="${ox.toFixed(1)}" y="${oy.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}"
+                fill="rgba(56,189,248,0.08)" stroke="#485260" stroke-width="1.5" rx="2" />
+          <line x1="${ox.toFixed(1)}" y1="${py.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"
+                stroke="#30363d" stroke-dasharray="3,3" stroke-width="1" />
+          <line x1="${px.toFixed(1)}" y1="${(oy + rh).toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"
+                stroke="#30363d" stroke-dasharray="3,3" stroke-width="1" />
+          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="${dotColor}" stroke="#0d1117" stroke-width="1.5" />
+          <text x="${(ox + rw / 2).toFixed(1)}" y="${(oy + rh + 13).toFixed(1)}" fill="#8b949e" font-size="10"
+                text-anchor="middle" font-family="monospace">Lx = ${Lx} m</text>
+          <text x="${(ox - 6).toFixed(1)}" y="${(oy + rh / 2 + 3).toFixed(1)}" fill="#8b949e" font-size="10"
+                text-anchor="end" font-family="monospace">Ly = ${Ly} m</text>
+        `;
+      }
+
+      function renderSummary(params, res, elapsedMs) {
+        document.getElementById("kpi-inf-db").textContent = res.infiniteDb.toFixed(2) + " dB";
+        document.getElementById("kpi-inf-abs").textContent = "|Y∞| = " + res.infiniteAbs.toExponential(3) + " m/(N·s)";
+        document.getElementById("kpi-peak-db").textContent = res.peakDb.toFixed(2) + " dB";
+        document.getElementById("kpi-peak-freq").textContent = "f = " + res.peakFreq + " Hz";
+        document.getElementById("kpi-f11").textContent = res.f11.toFixed(2) + " Hz";
+        document.getElementById("kpi-modes").textContent = `p,q = 1..${params.Nummode - 1} (${res.activeModes}組)`;
+        document.getElementById("kpi-range").textContent = `1–${params.fmax} Hz`;
+        document.getElementById("kpi-time").textContent = `${res.freq.length}点 / ${elapsedMs.toFixed(1)} ms`;
+
+        // Representative frequencies table
+        const candidates = [10, 29, 50, 100, 200, 250, 500, 1000, 2000];
+        const freqs = candidates.filter((f) => f <= params.fmax);
+        if (!freqs.includes(params.fmax)) freqs.push(params.fmax);
+        if (!freqs.includes(res.peakFreq)) freqs.push(res.peakFreq);
+        const uniqueFreqs = Array.from(new Set(freqs)).sort((a, b) => a - b);
+
+        sampleTbody.innerHTML = uniqueFreqs
+          .map((f) => {
+            const i = f - 1;
+            const fin = res.finiteDb[i];
+            const inf = res.infiniteDb;
+            const diff = fin - inf;
+            const eta = res.eta[i];
+            const peakMark = f === res.peakFreq ? " ★" : "";
+            return `<tr>
+              <td>${f}${peakMark}</td>
+              <td>${fin.toFixed(2)}</td>
+              <td>${inf.toFixed(2)}</td>
+              <td>${diff >= 0 ? "+" : ""}${diff.toFixed(2)}</td>
+              <td>${eta.toFixed(4)}</td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      function renderPlot(params, res) {
+        if (typeof window.Plotly === "undefined") {
+          plotContainer.style.display = "none";
+          plotFallback.classList.add("visible");
+          return;
+        }
+        plotContainer.style.display = "block";
+        plotFallback.classList.remove("visible");
+
+        const traceFinite = {
+          x: res.freq,
+          y: res.finiteDb,
+          customdata: res.finiteAbs,
+          type: "scatter",
+          mode: "lines",
+          name: "有限板モビリティ (Finite)",
+          line: {
+            color: "#38bdf8",
+            width: 1.8,
+          },
+          hovertemplate:
+            "周波数: %{x} Hz<br>" +
+            "有限板 L<sub>Y</sub>: %{y:.2f} dB<br>" +
+            "|Y|: %{customdata:.3e} m/(N·s)<extra></extra>",
+        };
+
+        const traceInfinite = {
+          x: [res.freq[0], res.freq[res.freq.length - 1]],
+          y: [res.infiniteDb, res.infiniteDb],
+          type: "scatter",
+          mode: "lines",
+          name: `無限板モビリティ (${res.infiniteDb.toFixed(2)} dB)`,
+          line: {
+            color: "#f59e0b",
+            width: 2,
+            dash: "dash",
+          },
+          hovertemplate:
+            "無限板 L<sub>Y,∞</sub>: %{y:.2f} dB<extra></extra>",
+        };
+
+        const layout = {
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: "#0d1117",
+          font: {
+            color: "#e6edf3",
+            family: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif',
+            size: 12,
+          },
+          margin: { l: 66, r: 20, t: 20, b: 54 },
+          xaxis: {
+            title: { text: "周波数 f (Hz)", standoff: 10 },
+            type: axisType,
+            gridcolor: "#21262d",
+            zerolinecolor: "#30363d",
+            linecolor: "#30363d",
+            mirror: true,
+          },
+          yaxis: {
+            title: { text: "モビリティレベル 20·log₁₀|Y| (dB)", standoff: 10 },
+            gridcolor: "#21262d",
+            zerolinecolor: "#30363d",
+            linecolor: "#30363d",
+            mirror: true,
+          },
+          legend: {
+            orientation: "h",
+            yanchor: "bottom",
+            y: 1.02,
+            xanchor: "left",
+            x: 0,
+            bgcolor: "rgba(0,0,0,0)",
+          },
+          hovermode: "x unified",
+          hoverlabel: {
+            bgcolor: "#161b22",
+            bordercolor: "#30363d",
+            font: { color: "#e6edf3", size: 12 },
+          },
+        };
+
+        const config = {
+          responsive: true,
+          displaylogo: false,
+          modeBarButtonsToRemove: ["lasso2d", "select2d"],
+          toImageButtonOptions: {
+            format: "png",
+            filename: `mobility_${params.Lx}x${params.Ly}_h${params.h}`,
+            scale: 2,
+          },
+        };
+
+        window.Plotly.react(plotContainer, [traceFinite, traceInfinite], layout, config);
+      }
+
+      function runCalculation() {
+        if (!gateAccepted) return;
+        const params = readParams();
+        updatePlateDiagram(params);
+        const errors = validateParams(params);
+        showErrors(errors);
+        if (errors.length > 0) return;
+
+        const t0 = performance.now();
+        const res = computeFiniteMobility(params);
+        const elapsed = performance.now() - t0;
+
+        lastParams = params;
+        lastResult = res;
+
+        renderSummary(params, res, elapsed);
+        renderPlot(params, res);
+      }
+
+      function downloadCsv() {
+        if (!gateAccepted || !lastResult || !lastParams) return;
+        const lines = ["freq_hz,finite_db,infinite_db,finite_abs,infinite_abs,eta"];
+        for (let i = 0; i < lastResult.freq.length; i++) {
+          lines.push(
+            [
+              lastResult.freq[i],
+              lastResult.finiteDb[i].toFixed(4),
+              lastResult.infiniteDb.toFixed(4),
+              lastResult.finiteAbs[i].toExponential(6),
+              lastResult.infiniteAbs.toExponential(6),
+              lastResult.eta[i].toFixed(6),
+            ].join(",")
+          );
+        }
+        const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `mobility_Lx${lastParams.Lx}_Ly${lastParams.Ly}_fmax${lastParams.fmax}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Gate acceptance handler
+      gateOkBtn.addEventListener("click", () => {
+        gateAccepted = true;
+        gateOverlay.classList.add("hidden");
+        appRoot.removeAttribute("inert");
+        appRoot.removeAttribute("aria-hidden");
+        setControlsEnabled(true);
+        writeParams(DEFAULT_PARAMS);
+        runCalculation();
+      });
+
+      // Form events
+      paramForm.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        runCalculation();
+      });
+
+      btnReset.addEventListener("click", () => {
+        if (!gateAccepted) return;
+        writeParams(DEFAULT_PARAMS);
+        runCalculation();
+      });
+
+      btnCsv.addEventListener("click", downloadCsv);
+
+      btnAxisLinear.addEventListener("click", () => {
+        if (!gateAccepted) return;
+        axisType = "linear";
+        btnAxisLinear.classList.add("active");
+        btnAxisLog.classList.remove("active");
+        if (lastParams && lastResult) renderPlot(lastParams, lastResult);
+      });
+
+      btnAxisLog.addEventListener("click", () => {
+        if (!gateAccepted) return;
+        axisType = "log";
+        btnAxisLog.classList.add("active");
+        btnAxisLinear.classList.remove("active");
+        if (lastParams && lastResult) renderPlot(lastParams, lastResult);
+      });
+
+      // Live plate preview when changing geometry/excitation coordinates
+      for (const key of ["Lx", "Ly", "x", "y"]) {
+        inputs[key].addEventListener("input", () => {
+          updatePlateDiagram(readParams());
+        });
+      }
+
+      // Initial diagram render (behind gate)
+      updatePlateDiagram(DEFAULT_PARAMS);
+    })();
+  </script>
+</body>
+</html>
