@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波動方程式デモ | TCS / CTCS</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #182c36;
+  --muted: #4c6169;
+  --line: #cedbdd;
+  --accent: #096c70;
+  --plot: #102631;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+  color: var(--ink);
+  background: #f6f8f8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+body:has(dialog[open]) { overflow: hidden; }
+main { max-width: 1160px; margin: 0 auto; padding: clamp(18px, 4vw, 54px); }
+header { margin: 0 0 1.6rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.6rem); line-height: 1.3; letter-spacing: -.035em; text-wrap: balance; }
+h1 small { font-size: .5em; font-weight: 550; color: var(--muted); white-space: nowrap; letter-spacing: .025em; }
+header p { margin-top: .55rem; line-height: 1.7; color: var(--muted); }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(238px, 290px); gap: 1.15rem; align-items: start; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: white; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; flex-wrap: wrap; padding: 1rem clamp(14px, 2vw, 22px) .95rem; }
+h2 { font-size: 1.15rem; line-height: 1.45; letter-spacing: .015em; }
+.readout { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.field-wrap { position: relative; margin: 0 clamp(10px, 1.7vw, 18px); }
+canvas { display: block; width: 100%; height: auto; background: var(--plot); border-radius: 7px; aspect-ratio: 1.7; cursor: crosshair; touch-action: manipulation; }
+canvas.membrane { width: min(100%, 490px); aspect-ratio: 1.05; margin: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; min-height: 28px; font-size: .85rem; color: var(--muted); }
+.legend span { white-space: nowrap; }
+.scale { display: inline-block; width: clamp(2rem, 12vw, 5rem); height: .55rem; border-radius: .3rem; background: linear-gradient(90deg,#57c9f0, var(--plot) 50%, #ffad6a); }
+.tools, .controls { padding: 1rem clamp(14px, 2vw, 22px); }
+.legend-wrap { padding: .45rem clamp(14px, 2vw, 22px) 0; }
+.hint { font-size: .9rem; color: var(--muted); line-height: 1.6; }
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.tools .hint { flex: 1 1 14rem; }
+.transport { display: flex; flex-wrap: wrap; gap: .45rem; }
+button, input { font: inherit; }
+button, .choice span { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .55rem .95rem; border: 1px solid #a7b9bd; border-radius: 7px; background: white; color: var(--ink); cursor: pointer; font-weight: 620; line-height: 1.4; }
+button:hover { background: #f1f6f6; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:hover { background: #07585b; }
+.transport button { min-width: 6.1rem; }
+:focus-visible, .choice input:focus-visible + span { outline: 3px solid #007da3; outline-offset: 3px; }
+.controls h2 { margin-bottom: 1.05rem; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend, .slider-title { font-size: .93rem; font-weight: 670; padding: 0; margin: 0 0 .5rem; }
+.choices { display: flex; gap: .35rem; }
+.choice { flex: 1; min-width: 0; position: relative; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choice span { width: 100%; padding-inline: .4rem; font-size: .94rem; }
+.choice input:checked + span { border-color: var(--accent); color: #075c5e; background: #e5f4f1; box-shadow: inset 0 0 0 1px var(--accent); }
+.setting + .setting { margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
+.slider-title, .range-ends, .data-row { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.range-ends { margin-top: -.35rem; color: var(--muted); font-size: .83rem; }
+input[type=range] { display: block; width: 100%; min-height: 44px; margin: -.35rem 0 0; accent-color: var(--accent); cursor: pointer; }
+output, .range-ends, .data-row { font-variant-numeric: tabular-nums; }
+.metrics { margin: 1.15rem 0 0; padding: .75rem .85rem; background: #f2f7f7; border-radius: 7px; }
+.data-row { font-size: .85rem; line-height: 1.85; }
+.data-row dt { color: var(--muted); }
+.data-row dd { margin: 0; text-align: right; }
+dialog { width: min(420px, calc(100% - 2rem)); padding: clamp(20px, 4vw, 32px); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); box-shadow: 0 18px 65px #10263128; }
+dialog::backdrop { background: #0c2339a3; }
+dialog h2 { font-size: 1.25rem; }
+dialog p { margin: .8rem 0 1.15rem; line-height: 1.8; }
+dialog button { width: 100%; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  main { padding: 1.25rem min(4vw, 18px); }
+  header { margin-bottom: 1.1rem; }
+  .tools { align-items: flex-start; flex-direction: column; }
+  .tools .hint { flex: auto; }
+}
+</style>
+</head>
+<body>
+<main id="app" inert>
+  <header>
+    <h1>波動方程式デモ <small>TCS / CTCS</small></h1>
+    <p>弦や膜に山を置いて、波の広がり方と、端で反射した波の重なり方を観察します。</p>
+  </header>
+  <div class="workspace">
+    <section class="panel" aria-labelledby="plotTitle">
+      <div class="panel-head">
+        <h2 id="plotTitle">弦の変位</h2>
+        <span class="readout" id="time">計算時刻 0.000</span>
+      </div>
+      <div class="field-wrap">
+        <canvas id="field" width="840" height="494" tabindex="0" aria-label="弦の変位。位置を選んで山を加えます。" aria-describedby="plotHint">弦または膜の変位を描くグラフです。</canvas>
+      </div>
+      <div class="legend-wrap">
+        <div class="legend" id="colorLegend" hidden><span>変位（自動目盛）</span><span id="scaleMin">−1</span><span class="scale" aria-hidden="true"></span><span id="scaleMax">+1</span></div>
+      </div>
+      <div class="tools">
+        <div class="transport">
+          <button type="button" class="primary" id="play">再生</button>
+          <button type="button" id="reset">リセット</button>
+        </div>
+        <p class="hint" id="plotHint">図を押すと、その位置に山が加わります。キーボードでは矢印で位置を選び、Enterで山を加えます。</p>
+      </div>
+    </section>
+    <aside class="controls panel" aria-label="シミュレーションの設定">
+      <h2>計算条件</h2>
+      <fieldset class="setting">
+        <legend>モード</legend>
+        <div class="choices">
+          <label class="choice"><input autocomplete="off" type="radio" name="mode" value="1" checked><span>弦（1次元）</span></label>
+          <label class="choice"><input autocomplete="off" type="radio" name="mode" value="2"><span>膜（2次元）</span></label>
+        </div>
+      </fieldset>
+      <div class="setting">
+        <fieldset id="endSettings">
+          <legend>両端の条件</legend>
+          <div class="choices">
+            <label class="choice"><input autocomplete="off" type="radio" name="boundary" value="fixed" checked><span>固定端</span></label>
+            <label class="choice"><input autocomplete="off" type="radio" name="boundary" value="free"><span>自由端</span></label>
+          </div>
+        </fieldset>
+        <p id="membraneEdges" class="hint" hidden>膜の周囲は固定端です。</p>
+      </div>
+      <div class="setting">
+        <div class="slider-title"><label for="speed">伝播速度 <i>c</i>（無次元）</label><output id="speedOut" for="speed">1.00</output></div>
+        <input autocomplete="off" type="range" id="speed" min=".25" max="1.00" step=".05" value="1.00" aria-label="伝播速度（無次元）">
+        <div class="range-ends"><span>0.25</span><span>1.00</span></div>
+      </div>
+      <dl class="metrics">
+        <div class="data-row"><dt>格子点数</dt><dd id="nodes"></dd></div>
+        <div class="data-row"><dt>時間刻み Δt</dt><dd id="dt"></dd></div>
+        <div class="data-row"><dt>CFL数（上限 1）</dt><dd id="cfl"></dd></div>
+      </dl>
+    </aside>
+  </div>
+</main>
+<dialog id="gate" aria-labelledby="gateTitle" aria-describedby="gateMessage">
+  <h2 id="gateTitle">サンプル（コンセプト版）</h2>
+  <p id="gateMessage">このツールはサンプル（コンセプト）です。計算・再生結果の正確性は保証できません。実務の判断には使用しないでください。</p>
+  <button type="button" class="primary" id="accept" autofocus>OK</button>
+</dialog>
+<script id="solver">
+class WaveTCS {
+  constructor({dimensions = 1, nx = dimensions === 2 ? 41 : 161, ny = 41, speed = 1, boundary = 'fixed'} = {}) {
+    if (![1, 2].includes(dimensions) || !Number.isInteger(nx) || nx < 3 ||
+        (dimensions === 2 && (!Number.isInteger(ny) || ny < 3))) {
+      throw new RangeError('格子点数または次元が不正です。');
+    }
+    this.dimensions = dimensions;
+    this.nx = nx;
+    this.ny = dimensions === 2 ? ny : 1;
+    this.dx = 1 / (nx - 1);
+    this.dy = dimensions === 2 ? 1 / (ny - 1) : 0;
+    const inverseY = dimensions === 2 ? 1 / this.dy : 0;
+    // Use the notebook's time grid at the maximum selectable speed (c = 1).
+    const maxDt = 0.5 / (1 / this.dx + inverseY);
+    this.dt = 0.5 / Math.ceil(0.5 / maxDt);
+    this.u = new Float64Array(this.nx * this.ny);
+    this.previous = new Float64Array(this.u.length);
+    this.next = new Float64Array(this.u.length);
+    this.setSpeed(speed);
+    this.setBoundary(boundary);
+    this.reset();
+  }
+
+  setSpeed(value) {
+    if (!Number.isFinite(value)) throw new RangeError('伝播速度が不正です。');
+    this.speed = Math.max(0.25, Math.min(1, value));
+    this.qx = (this.speed * this.dt / this.dx) ** 2;
+    this.qy = this.dimensions === 2 ? (this.speed * this.dt / this.dy) ** 2 : 0;
+    this.cfl = Math.sqrt(this.qx + this.qy);
+  }
+
+  setBoundary(value) {
+    this.boundary = this.dimensions === 1 && value === 'free' ? 'free' : 'fixed';
+    if (this.dimensions === 1 && this.boundary === 'fixed') {
+      for (const field of [this.previous, this.u]) {
+        field[0] = 0;
+        field[this.nx - 1] = 0;
+      }
+    }
+  }
+
+  fillShape(field, fn) {
+    const nx = this.nx, ny = this.ny;
+    const edge = this.boundary === 'fixed' ? 1 : 0;
+    const yEdge = this.dimensions === 2 ? 1 : 0;
+    field.fill(0);
+    for (let j = yEdge; j < ny - yEdge; j++) {
+      for (let i = edge; i < nx - edge; i++) {
+        field[j * nx + i] = fn(i * this.dx, j * this.dy);
+      }
+    }
+  }
+
+  setInitial(fn) {
+    this.fillShape(this.u, fn);
+    this.previous.set(this.u);
+    this.steps = 0;
+    this.time = 0;
+  }
+
+  gaussian(x, y, cx, cy) {
+    const deltaY = this.dimensions === 2 ? y - cy : 0;
+    return Math.exp(-((x - cx) ** 2 + deltaY ** 2) / 0.01);
+  }
+
+  reset() {
+    this.setInitial((x, y) => this.gaussian(x, y, 0.5, 0.5));
+  }
+
+  // out stores c² dt² ∇²(field); fixed boundary samples remain zero.
+  difference(field, out) {
+    const nx = this.nx, ny = this.ny;
+    out.fill(0);
+    if (this.dimensions === 1) {
+      for (let i = 1; i < nx - 1; i++) {
+        out[i] = this.qx * (field[i - 1] - 2 * field[i] + field[i + 1]);
+      }
+      if (this.boundary === 'free') {
+        // Mirror the interior neighbour across the end so the centred normal slope is zero.
+        out[0] = 2 * this.qx * (field[1] - field[0]);
+        out[nx - 1] = 2 * this.qx * (field[nx - 2] - field[nx - 1]);
+      }
+      return;
+    }
+    for (let j = 1; j < ny - 1; j++) {
+      for (let i = 1; i < nx - 1; i++) {
+        const k = j * nx + i;
+        out[k] = this.qx * (field[k - 1] - 2 * field[k] + field[k + 1])
+               + this.qy * (field[k - nx] - 2 * field[k] + field[k + nx]);
+      }
+    }
+  }
+
+  addHill(cx, cy = 0) {
+    const hill = new Float64Array(this.u.length);
+    this.fillShape(hill, (x, y) => this.gaussian(x, y, cx, cy));
+    if (this.steps > 0) {
+      // A new hill starts from rest at this instant. Its preceding layer equals
+      // its first forward layer by time symmetry (the same Taylor half step).
+      this.difference(hill, this.next);
+      for (let k = 0; k < hill.length; k++) this.previous[k] += hill[k] + 0.5 * this.next[k];
+    }
+    for (let k = 0; k < hill.length; k++) this.u[k] += hill[k];
+  }
+
+  step() {
+    this.difference(this.u, this.next);
+    if (this.steps === 0) {
+      for (let k = 0; k < this.u.length; k++) this.next[k] = this.u[k] + 0.5 * this.next[k];
+    } else {
+      for (let k = 0; k < this.u.length; k++) this.next[k] += 2 * this.u[k] - this.previous[k];
+    }
+    const old = this.previous;
+    this.previous = this.u;
+    this.u = this.next;
+    this.next = old;
+    this.steps++;
+    this.time = this.steps * this.dt;
+  }
+}
+</script>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const canvas = byId('field');
+  const ctx = canvas.getContext('2d');
+  const raster = document.createElement('canvas');
+  const rasterContext = raster.getContext('2d');
+  const gate = byId('gate');
+  const playButton = byId('play');
+  const speedControl = byId('speed');
+  const cursor = { x: 0.5, y: 0.5, visible: false };
+  let sim = new WaveTCS();
+  let accepted = false, playing = false;
+  let animation = 0, previousFrame = null, remainder = 0;
+  let rasterData, plot;
+
+  function syncConditions() {
+    const is2D = sim.dimensions === 2;
+    canvas.classList.toggle('membrane', is2D);
+    byId('plotTitle').textContent = is2D ? '膜の変位' : '弦の変位';
+    canvas.setAttribute('aria-label', byId('plotTitle').textContent + '。位置を選んで山を加えます。');
+    byId('endSettings').hidden = is2D;
+    byId('membraneEdges').hidden = !is2D;
+    byId('colorLegend').hidden = !is2D;
+    byId('speedOut').value = sim.speed.toFixed(2);
+    byId('nodes').textContent = is2D ? sim.nx + ' × ' + sim.ny : String(sim.nx);
+    byId('dt').textContent = String(sim.dt);
+    byId('cfl').textContent = sim.cfl.toFixed(3);
+  }
+
+  function drawString(scale) {
+    const { x, y, w, h } = plot;
+    function graphY(a) { return y + h * (0.5 - 0.5 * a / scale); }
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let tick = -1; tick <= 1; tick += 0.5) {
+      const v = tick * scale;
+      const py = graphY(v);
+      ctx.strokeStyle = tick === 0 ? '#65838f' : '#294652';
+      ctx.beginPath();
+      ctx.moveTo(x, py);
+      ctx.lineTo(x + w, py);
+      ctx.stroke();
+      ctx.fillText(String(v).replace('-', '−'), x - 7, py);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText('変位', x, y - 17);
+    ctx.textAlign = 'center';
+    for (let i = 0; i <= 4; i++) {
+      const px = x + i * w / 4;
+      ctx.strokeStyle = '#294652';
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px, y + h);
+      ctx.stroke();
+      ctx.fillText(String(i / 4), px, y + h + 16);
+    }
+    ctx.fillText('位置 x', x + w / 2, y + h + 35);
+    ctx.beginPath();
+    ctx.moveTo(x, graphY(sim.u[0]));
+    for (let i = 1; i < sim.nx; i++) ctx.lineTo(x + i * w / (sim.nx - 1), graphY(sim.u[i]));
+    ctx.save();
+    ctx.lineTo(x + w, graphY(0));
+    ctx.lineTo(x, graphY(0));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(88, 217, 205, .13)';
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    for (let i = 0; i < sim.nx; i++) {
+      const px = x + i * w / (sim.nx - 1);
+      if (i === 0) ctx.moveTo(px, graphY(sim.u[i]));
+      else ctx.lineTo(px, graphY(sim.u[i]));
+    }
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#78e3d7';
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  function drawMembrane(scale) {
+    const { x, y, w, h } = plot;
+    if (raster.width !== sim.nx || raster.height !== sim.ny || !rasterData) {
+      raster.width = sim.nx;
+      raster.height = sim.ny;
+      rasterData = rasterContext.createImageData(sim.nx, sim.ny);
+    }
+    const pixels = rasterData.data;
+    for (let j = 0; j < sim.ny; j++) {
+      for (let i = 0; i < sim.nx; i++) {
+        const v = sim.u[i + sim.nx * j];
+        const q = Math.abs(v) / scale;
+        const k = 4 * (i + sim.nx * (sim.ny - j - 1));
+        pixels[k]     = 16 + q * (v < 0 ?  71 : 239);
+        pixels[k + 1] = 38 + q * (v < 0 ? 163 : 135);
+        pixels[k + 2] = 49 + q * (v < 0 ? 191 :  57);
+        pixels[k + 3] = 255;
+      }
+    }
+    rasterContext.putImageData(rasterData, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    // The first and last node centres coincide with the labelled domain edges.
+    ctx.drawImage(raster, 0.5, 0.5, sim.nx - 1, sim.ny - 1, x, y, w, h);
+    ctx.strokeStyle = '#62808b';
+    ctx.strokeRect(x, y, w, h);
+    for (let i = 0; i <= 4; i++) {
+      const tick = i / 4;
+      const px = x + tick * w;
+      const py = y + (1 - tick) * h;
+      ctx.beginPath();
+      ctx.moveTo(px, y + h);
+      ctx.lineTo(px, y + h + 4);
+      ctx.moveTo(x - 4, py);
+      ctx.lineTo(x, py);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(String(tick), px, y + h + 16);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(tick), x - 7, py);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText('位置 y', x, y - 17);
+    ctx.textAlign = 'center';
+    ctx.fillText('位置 x', x + w / 2, y + h + 35);
+    byId('scaleMin').textContent = '−' + scale;
+    byId('scaleMax').textContent = '+' + scale;
+  }
+
+  function draw() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(pw / rect.width, 0, 0, ph / rect.height, 0, 0);
+    ctx.fillStyle = '#102631';
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    const left = 41, right = 18, top = 30, bottom = 47;
+    const innerWidth = rect.width - left - right, innerHeight = rect.height - top - bottom;
+    const is2D = sim.dimensions === 2;
+    const side = Math.min(innerWidth, innerHeight);
+    plot = is2D
+      ? { x: left + (innerWidth - side) / 2, y: top + (innerHeight - side) / 2, w: side, h: side }
+      : { x: left, y: top, w: innerWidth, h: innerHeight };
+    let peak = 0;
+    for (const v of sim.u) peak = Math.max(peak, Math.abs(v));
+    // Signed colour limits follow the membrane's peak; the string keeps its vertical scale.
+    let scale = 1;
+    if (is2D) scale = Math.max(0.05, Math.ceil(20 * peak) / 20);
+    else if (peak > 1) scale = 2 ** Math.ceil(Math.log2(peak));
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#b7cbd1';
+    if (is2D) drawMembrane(scale);
+    else drawString(scale);
+    if (cursor.visible) {
+      const px = plot.x + plot.w * cursor.x;
+      const py = plot.y + plot.h * (is2D ? 1 - cursor.y : 0.5);
+      ctx.strokeStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, 2 * Math.PI);
+      ctx.moveTo(px - 10, py);
+      ctx.lineTo(px + 10, py);
+      ctx.moveTo(px, py - 10);
+      ctx.lineTo(px, py + 10);
+      ctx.stroke();
+    }
+    byId('time').textContent = '計算時刻 ' + sim.time.toFixed(3);
+  }
+
+  function frame(now) {
+    if (!playing) return;
+    if (previousFrame !== null) remainder += Math.min((now - previousFrame) / 1000, 0.1) * 0.5;
+    previousFrame = now;
+    while (remainder >= sim.dt) {
+      sim.step();
+      remainder -= sim.dt;
+    }
+    draw();
+    animation = requestAnimationFrame(frame);
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    previousFrame = null;
+    cancelAnimationFrame(animation);
+    playButton.textContent = playing ? '停止' : '再生';
+    if (playing) animation = requestAnimationFrame(frame);
+  }
+
+  function restart(dimensions) {
+    setPlaying(false);
+    remainder = 0;
+    sim = new WaveTCS({ dimensions, speed: Number(speedControl.value),
+      boundary: document.querySelector('input[name="boundary"]:checked').value });
+    Object.assign(cursor, { x: 0.5, y: 0.5, visible: false });
+    syncConditions();
+    draw();
+  }
+
+  function addAt(x, y) {
+    const i = Math.max(0, Math.min(sim.nx - 1, Math.round(x * (sim.nx - 1))));
+    const j = Math.max(0, Math.min(sim.ny - 1, Math.round(y * (sim.ny - 1))));
+    cursor.x = i * sim.dx;
+    cursor.y = j * sim.dy;
+    sim.addHill(cursor.x, cursor.y);
+    draw();
+  }
+
+  canvas.addEventListener('click', event => {
+    if (!accepted || !plot) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left - plot.x) / plot.w;
+    const y = 1 - (event.clientY - rect.top - plot.y) / plot.h;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    cursor.visible = false;
+    addAt(x, y);
+  });
+  canvas.addEventListener('keydown', event => {
+    if (!accepted) return;
+    const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    if (Object.hasOwn(offsets, event.key)) {
+      event.preventDefault();
+      cursor.visible = true;
+      const [ix, iy] = offsets[event.key];
+      cursor.x = Math.max(0, Math.min(1, cursor.x + ix * sim.dx));
+      cursor.y = Math.max(0, Math.min(1, cursor.y + iy * sim.dy));
+      draw();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      cursor.visible = true;
+      if (!event.repeat) addAt(cursor.x, cursor.y);
+    }
+  });
+  canvas.addEventListener('blur', () => { cursor.visible = false; draw(); });
+  playButton.addEventListener('click', () => { if (accepted) setPlaying(!playing); });
+  byId('reset').addEventListener('click', () => { if (accepted) restart(sim.dimensions); });
+  for (const input of document.querySelectorAll('input[name="mode"]')) {
+    input.addEventListener('change', () => { if (accepted && input.checked) restart(Number(input.value)); });
+  }
+  for (const input of document.querySelectorAll('input[name="boundary"]')) {
+    input.addEventListener('change', () => {
+      if (accepted && input.checked) { sim.setBoundary(input.value); draw(); }
+    });
+  }
+  speedControl.addEventListener('input', () => {
+    if (!accepted) return;
+    sim.setSpeed(Number(speedControl.value));
+    syncConditions();
+  });
+  gate.addEventListener('cancel', event => event.preventDefault());
+  byId('accept').addEventListener('click', () => {
+    accepted = true;
+    byId('app').inert = false;
+    gate.close();
+    playButton.focus({ preventScroll: true });
+  });
+  document.addEventListener('visibilitychange', () => { previousFrame = null; });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(canvas);
+  else window.addEventListener('resize', draw);
+  syncConditions();
+  draw();
+  gate.showModal();
+})();
+</script>
+</body>
+</html>
