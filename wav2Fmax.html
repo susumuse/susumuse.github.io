@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<script id="ac-theme">
+(() => {
+  const key = 'ac-tools-theme-v1';
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const valid = value => ['auto', 'light', 'dark', 'black'].includes(value);
+  let mode = 'auto';
+  try {
+    const saved = localStorage.getItem(key);
+    if (valid(saved)) mode = saved;
+  } catch { /* Storage can be unavailable for a local file. */ }
+
+  function apply() {
+    const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : (mode === 'black' ? 'dark' : mode);
+    const changed = document.documentElement.dataset.theme !== theme;
+    document.documentElement.dataset.theme = theme;
+    for (const button of document.querySelectorAll('.ac-modes button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.acMode === (mode === 'black' ? 'dark' : mode)));
+    }
+    if (changed) window.dispatchEvent(new Event('ac-theme-change'));
+  }
+
+  apply();
+  document.addEventListener('DOMContentLoaded', apply, { once: true });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('.ac-modes button');
+    if (!button) return;
+    mode = button.dataset.acMode;
+    try { localStorage.setItem(key, mode); } catch { /* Keep this tab's selection. */ }
+    apply();
+  });
+  system.addEventListener('change', () => { if (mode === 'auto') apply(); });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) {
+      mode = valid(event.newValue) ? event.newValue : 'auto';
+      apply();
+    }
+  });
+})();
+</script>
+<style id="ac-tokens">
+/* Shared appearance for the standalone acoustic tools. */
+:root {
+  --ac-font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", Meiryo, sans-serif;
+  --ac-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --ac-space-1: 4px;
+  --ac-space-2: 8px;
+  --ac-space-3: 12px;
+  --ac-space-4: 16px;
+  --ac-space-5: 24px;
+  --ac-radius: 8px;
+}
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --ac-bg: #f4f7f7; --ac-surface: #ffffff; --ac-surface-alt: #e8eff0;
+  --ac-text: #182b32; --ac-muted: #475c64; --ac-border: #71858c;
+  --ac-primary: #135b70; --ac-primary-hover: #0c485a; --ac-on-primary: #ffffff;
+  --ac-link: #105c76; --ac-focus: #036b88;
+  --ac-danger: #9c343c; --ac-success: #216341; --ac-warning: #795205;
+  --ac-backdrop: rgb(11 21 26 / 58%);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ac-bg: #111a1e; --ac-surface: #19252a; --ac-surface-alt: #233238;
+  --ac-text: #eef5f6; --ac-muted: #b5c7cc; --ac-border: #647b83;
+  --ac-primary: #83d5e6; --ac-primary-hover: #a7e5f0; --ac-on-primary: #082731;
+  --ac-link: #91ddef; --ac-focus: #8ae3fb;
+  --ac-danger: #ff9ca3; --ac-success: #8bdfad; --ac-warning: #f1ce83;
+  --ac-backdrop: rgb(3 9 12 / 72%);
+}
+:where(body) { color: var(--ac-text); background: var(--ac-bg); font-family: var(--ac-font); }
+:where(h1, h2, h3, h4) { font-family: var(--ac-font); line-height: 1.35; }
+:where(a) { color: var(--ac-link); }
+:where(code, pre, kbd, samp) { font-family: var(--ac-mono); }
+:where(.card) {
+  padding: var(--ac-space-4); border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius); background: var(--ac-surface);
+}
+:where(th, td) { padding: var(--ac-space-2); border-color: var(--ac-border); }
+:where(th) { color: var(--ac-text); background: var(--ac-surface-alt); }
+:where(button, .btn) {
+  font-family: var(--ac-font); font-size: .9375rem; line-height: 1.35;
+  min-height: 36px; padding: var(--ac-space-2) var(--ac-space-3);
+  color: var(--ac-text); background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: var(--ac-radius); cursor: pointer;
+}
+:where(button.primary, .btn-primary) { background: var(--ac-primary); color: var(--ac-on-primary); }
+:where(button:disabled) { cursor: default; }
+:where(select, textarea, input:not([type]), input:is([type="text"], [type="number"], [type="url"], [type="search"], [type="file"])) {
+  color: var(--ac-text); background: var(--ac-surface); font-family: var(--ac-font);
+  border: 1px solid var(--ac-border); border-radius: var(--ac-radius);
+  padding: var(--ac-space-1) var(--ac-space-2);
+}
+:where(input, select) { accent-color: var(--ac-primary); }
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>wav2Fmax — Pro</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg: var(--ac-bg);
+  --bg2: var(--ac-surface);
+  --bg3: var(--ac-surface-alt);
+  --border: var(--ac-border);
+  --border2: var(--ac-border);
+  --text: var(--ac-text);
+  --dim: var(--ac-muted);
+  --bright: var(--ac-text);
+  --accent: var(--ac-link);
+  --accent2: var(--ac-link);
+  --ok: var(--ac-success);
+  --ng: var(--ac-danger);
+  --warn: var(--ac-warning);
+  --mono: var(--ac-mono);
+  --serif: var(--ac-font);
+  --jp: var(--ac-font);
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--jp);font-size:14px;line-height:1.65;min-height:100vh}
+
+/* NAV */
+.ac-appbar{position:sticky;top:0;z-index:100;background:var(--ac-surface);border-bottom:1px solid var(--border)}
+.nav-inner{max-width:1280px;margin:0 auto;padding:13px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nav-brand{display:flex;flex-direction:column;gap:2px}
+.nav-title{font-family:var(--serif);font-size:1.1rem;font-weight:500;color:var(--bright)}
+.nav-sub{font-family:var(--mono);font-size:0.75rem;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+#statusEl{font-family:var(--mono);font-size:0.62rem;color:var(--dim);letter-spacing:.06em}
+
+/* LAYOUT */
+.wrap{max-width:1280px;margin:0 auto;padding:20px 24px 60px;display:grid;grid-template-columns:320px 1fr;gap:14px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+
+/* CARD */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--ac-radius);padding:var(--ac-space-4);position:relative;overflow:hidden;animation:fadeUp .5s ease both}
+@keyframes fadeUp{from{transform:translateY(6px)}to{transform:translateY(0)}}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),transparent);opacity:.45}
+.card-title{font-family:var(--ac-font);font-size:1rem;font-weight:650;letter-spacing:.02em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.card-title::after{content:'';flex:1;height:1px;background:var(--border2)}
+
+/* SIDEBAR */
+.sidebar{display:flex;flex-direction:column;gap:12px}
+.sidebar .card{animation-delay:.05s}
+.sidebar .card:nth-child(2){animation-delay:.1s}
+.sidebar .card:nth-child(3){animation-delay:.15s}
+.sidebar .card:nth-child(4){animation-delay:.2s}
+
+/* CONTROLS */
+.ctrl-g{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+.ctrl-lbl{font-family:var(--mono);font-size:0.75rem;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+.ctrl-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+
+button{font-family:var(--ac-font);font-size:0.875rem;letter-spacing:.05em;padding:7px 14px;border:1px solid var(--border2);border-radius:var(--ac-radius);background:transparent;color:var(--accent2);cursor:pointer;transition:border-color .18s;white-space:nowrap}
+button:hover:not(:disabled){background:var(--ac-primary);border-color:var(--ac-primary);color:var(--ac-on-primary)}
+button:disabled{background:var(--ac-surface-alt);color:var(--ac-muted);cursor:not-allowed}
+button.primary{background:var(--ac-primary);border-color:var(--ac-primary);color:var(--ac-on-primary)}
+button.primary:hover:not(:disabled){background:var(--ac-primary-hover)}
+button.danger{border-color:var(--ng);color:var(--ng)}
+button.danger:hover:not(:disabled){background:var(--ac-surface-alt);color:var(--ng)}
+button.processing{background:var(--ac-surface-alt)!important;border-color:var(--ng)!important;color:var(--ng)!important;animation:prec 1s ease-in-out infinite}
+@keyframes prec{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.4)}55%{box-shadow:0 0 0 6px rgba(248,113,113,0)}}
+
+select,input[type="number"],input[type="text"]{font-family:var(--ac-font);font-size:16px;background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:var(--ac-radius);padding:6px 9px;transition:border-color .18s;width:100%}
+select:focus-visible,input:focus-visible{outline:2px solid var(--ac-focus);outline-offset:2px;border-color:var(--ac-focus)}
+.file-zone:focus-within{outline:2px solid var(--ac-focus);outline-offset:2px}
+
+.file-zone{border:1px dashed var(--border2);border-radius:var(--ac-radius);padding:14px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.file-zone:hover,.file-zone.drag{border-color:var(--accent);background:var(--ac-surface-alt)}
+.file-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.file-name{font-family:var(--mono);font-size:0.62rem;color:var(--dim);margin-top:6px;word-break:break-all}
+
+.check-row{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.8rem;color:var(--text);margin-bottom:6px}
+input[type="checkbox"]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer}
+
+/* LOG */
+#log{font-family:var(--mono);font-size:0.6rem;color:var(--dim);max-height:120px;overflow-y:auto;line-height:1.8;white-space:pre-wrap}
+
+/* TABS */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.tab{font-family:var(--mono);font-size:0.62rem;letter-spacing:.06em;flex:0 0 auto;padding:6px 12px;border:1px solid var(--border2);border-radius:var(--ac-radius);cursor:pointer;color:var(--dim);background:transparent;transition:border-color .18s;white-space:nowrap}
+.tab:hover{border-color:var(--accent);color:var(--accent2)}
+.tab.active{background:var(--ac-primary);border-color:var(--ac-primary);color:var(--ac-on-primary)}
+
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:0.75rem}
+thead tr{border-bottom:1px solid var(--border2)}
+th{font-family:var(--mono);font-size:0.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:var(--ac-space-2) var(--ac-space-3);text-align:right;white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:var(--ac-space-2) var(--ac-space-3);text-align:right;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;color:var(--text)}
+td:first-child{text-align:left;font-family:var(--mono);font-size:0.68rem;color:var(--accent2)}
+tr:hover td{background:var(--bg3)}
+th.fc-head{cursor:pointer;color:var(--accent2);transition:color .18s}
+th.fc-head:hover{color:var(--accent)}
+
+/* BAND PLOTS */
+.band-plot{height:200px;margin-bottom:10px;border-radius:var(--ac-radius);background:var(--bg3);border:1px solid var(--border)}
+
+/* SETUP TABLE */
+.setup-table{width:100%;border-collapse:collapse;font-size:0.72rem}
+.setup-table th{font-family:var(--mono);font-size:0.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:5px 6px;text-align:left;border-bottom:1px solid var(--border)}
+.setup-table td{padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.setup-table select,.setup-table input{font-size:16px;padding:4px 6px}
+
+/* OVERLAY */
+#overlay{position:fixed;inset:0;background:color-mix(in srgb, var(--ac-surface) 96%, transparent);backdrop-filter:blur(8px);display:none;z-index:9999;align-items:center;justify-content:center;color:var(--text);flex-direction:column;gap:16px}
+#overlay.vis{display:flex}
+.spinner{width:48px;height:48px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay-txt{font-family:var(--mono);font-size:0.7rem;letter-spacing:.1em;color:var(--dim)}
+
+/* MAIN AREA */
+.main-area{display:flex;flex-direction:column;gap:12px}
+.main-area .card{animation-delay:.08s}
+.main-area .card:nth-child(2){animation-delay:.14s}
+
+.hint{font-size:0.75rem;color:var(--dim);line-height:1.8}
+
+.band-plot.js-plotly-plot .modebar-group { background-color: var(--ac-surface) !important; }
+.band-plot.js-plotly-plot .modebar-btn path { fill: var(--ac-muted) !important; }
+.band-plot.js-plotly-plot .modebar-btn:is(:hover, .active) path { fill: var(--ac-link) !important; }
+.band-plot.js-plotly-plot .hovertext :is(path, rect) { fill: var(--ac-text) !important; }
+.band-plot.js-plotly-plot .hovertext text { fill: var(--ac-surface) !important; }
+
+</style>
+<style>
+html:has(#sample-gate[open]), body:has(#sample-gate[open]) { overflow: hidden; }
+#sample-gate {
+  box-sizing: border-box; width: min(28rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
+  margin: auto; padding: 20px; overflow: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 8px; background: var(--bg2); color: var(--text);
+  font-family: inherit; font-size: 16px; line-height: 1.6;
+}
+#sample-gate::backdrop { background: rgba(0, 0, 0, .6); }
+#sample-gate p { margin: 0 0 16px; font-size: inherit; }
+#sample-gate form { margin: 0; text-align: right; }
+#sample-gate button {
+  min-width: 64px; min-height: 44px; padding: 6px 16px; border: 0; border-radius: 6px;
+  background: var(--accent2); color: var(--bg); font: inherit; cursor: pointer;
+}
+</style>
+<style id="ac-components">
+/* Keep shared controls legible alongside each tool's own component rules. */
+html :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="hidden"], [type="color"]), select, textarea) {
+  font-size: max(16px, 1em);
+}
+html ::placeholder { color: var(--ac-muted); opacity: 1; }
+html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ac-focus); outline-offset: 2px;
+}
+.ac-header {
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--ac-space-2) var(--ac-space-4); min-height: 56px; height: auto;
+  padding: var(--ac-space-2) var(--ac-space-4);
+  border-bottom: 1px solid var(--ac-border); background: var(--ac-surface); color: var(--ac-text);
+}
+.ac-header :is(h1, .ac-title) {
+  margin: 0; color: var(--ac-text); font: 700 clamp(1.125rem, 1.6vw, 1.4rem)/1.35 var(--ac-font);
+  letter-spacing: normal; white-space: normal;
+}
+.ac-header .ac-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--ac-space-3);
+  margin-inline-start: auto; font: 500 14px/1.4 var(--ac-font); white-space: nowrap;
+}
+.ac-header .ac-home { color: var(--ac-link); font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.ac-header .ac-modes {
+  display: inline-flex; align-items: stretch; gap: 0; padding: 2px;
+  background: var(--ac-surface-alt); border: 1px solid var(--ac-border); border-radius: var(--ac-radius);
+}
+.ac-header .ac-modes button {
+  box-sizing: border-box; margin: 0; padding: var(--ac-space-1) var(--ac-space-2);
+  min-height: 32px; width: auto; min-width: 0; border: 0; border-radius: calc(var(--ac-radius) - 2px);
+  background: transparent; color: var(--ac-text); font: inherit; line-height: 1.4; cursor: pointer;
+}
+.ac-header .ac-modes button:hover { text-decoration: underline; }
+.ac-header .ac-modes button[aria-pressed="true"] { background: var(--ac-primary); color: var(--ac-on-primary); }
+dialog:is(#sample-gate, #sample-notice, #gate) {
+  background: var(--ac-surface); color: var(--ac-text); border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius); padding: var(--ac-space-5); font: 400 16px/1.6 var(--ac-font);
+}
+dialog:is(#sample-gate, #sample-notice, #gate)::backdrop { background: var(--ac-backdrop); }
+dialog:is(#sample-gate, #sample-notice, #gate) :is(p, label, .gate-title, .gate-body) { color: var(--ac-text); }
+dialog:is(#sample-gate, #sample-notice, #gate) button {
+  min-width: 64px; min-height: 44px; padding: var(--ac-space-2) var(--ac-space-4);
+  color: var(--ac-on-primary); background: var(--ac-primary); border: 0;
+  border-radius: var(--ac-radius); font: 600 1rem/1.4 var(--ac-font);
+}
+dialog:is(#sample-gate, #sample-notice, #gate) button:hover { background: var(--ac-primary-hover); }
+@media print { .ac-header .ac-actions { display: none; } }
+</style>
+<style id="ac-mobile">
+@media screen and (max-width: 768px) {
+  .ac-header .ac-modes button { min-width: 44px; min-height: 44px; }
+  .ac-header .ac-home { display: inline-flex; align-items: center; min-height: 44px; }
+  .wrap { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
+  .nav-brand, #statusEl, #log, #summaryTitle { overflow-wrap: anywhere; }
+  .sidebar select { height: 44px; }
+  .file-zone input { width: 100%; height: 100%; }
+  .check-row, .sidebar button, .sidebar select, .sidebar input[type="number"],
+  .tabs .tab { min-height: 44px; }
+  .sidebar input[type="checkbox"] { font-size: 16px; }
+  .tabs .tab { display: inline-flex; align-items: center; }
+  #setupBody, #plotsWrap { overflow-x: auto; }
+  .setup-table .ck-use { width: 44px; height: 44px; }
+  .setup-table .sel-role { min-width: 9.5em; }
+  .setup-table .num-gain { min-width: 7em; }
+  .fc-head { height: 44px; min-width: 44px; }
+  .band-plot { min-width: 30rem; }
+  .js-plotly-plot .plotly .modebar {
+    right: 0; display: flex; max-width: 100%; overflow-x: auto;
+  }
+  .js-plotly-plot .plotly .modebar-group { flex: none; }
+  .js-plotly-plot .plotly .modebar-btn {
+    box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; padding: 0;
+  }
+}
+</style>
+</head>
+<body>
+<dialog id="sample-gate" lang="ja" aria-label="サンプル利用上の注意" aria-describedby="sample-gate-message">
+  <p id="sample-gate-message">このツールはサンプル（コンセプト）です。計算・測定結果の正確性は保証できません。実務の判断には使用しないでください。</p>
+  <form method="dialog"><button type="submit" autofocus>OK</button></form>
+</dialog>
+<script>
+{
+  const gate = document.getElementById('sample-gate');
+  gate.addEventListener('cancel', event => event.preventDefault());
+  gate.showModal();
+}
+</script>
+
+<header class="ac-appbar">
+  <div class="nav-inner ac-header">
+    <div class="nav-brand">
+      <h1 class="nav-title">wav2Fmax</h1>
+      <div class="nav-sub">Octave Band Analysis &middot; Building Acoustics</div>
+    </div>
+    <div id="statusEl">Ready</div>
+  <div class="ac-actions" lang="ja">
+      <a class="ac-home" href="index.html">ツール一覧</a>
+      <div class="ac-modes" role="group" aria-label="表示テーマ">
+        <button type="button" data-ac-mode="auto" aria-pressed="true" title="OSの配色に合わせる">自動</button>
+        <button type="button" data-ac-mode="light" aria-pressed="false">ライト</button>
+        <button type="button" data-ac-mode="dark" aria-pressed="false">ダーク</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <!-- File -->
+    <div class="card">
+      <div class="card-title">File Input</div>
+      <div class="file-zone" id="fileZone">
+        <input type="file" id="fileInput" accept=".wav,.wave,.csv,.txt" multiple>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--dim)">Drop WAV / CSV here<br>or click to select</div>
+        <div id="fileName" class="file-name"></div>
+      </div>
+      <select id="fileSelect" aria-label="設定・結果を表示するファイル" hidden></select>
+      <div class="ctrl-row" style="margin-top:10px">
+        <button id="loadBtn" disabled class="primary" style="flex:1">Load</button>
+        <label class="check-row" style="margin:0"><input type="checkbox" id="hasHeader" checked><span>header row</span></label>
+      </div>
+      <div class="ctrl-g">
+        <div class="ctrl-lbl">CSV Sample Rate [Hz]</div>
+        <input type="number" id="csvSr" value="25600">
+      </div>
+    </div>
+
+    <!-- Channel setup -->
+    <div class="card" id="setupCard" style="display:none">
+      <div class="card-title">Channel Setup</div>
+      <div id="setupBody"></div>
+    </div>
+
+    <!-- Analysis -->
+    <div class="card" id="configCard" style="display:none">
+      <div class="card-title">Analysis Config</div>
+      <div class="ctrl-g">
+        <div class="ctrl-lbl">Band Type</div>
+        <select id="bandType"><option value="oct">1/1 Octave</option><option value="third">1/3 Octave</option></select>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-g" style="flex:1"><div class="ctrl-lbl">Lo [Hz]</div><select id="bandLo"></select></div>
+        <div class="ctrl-g" style="flex:1"><div class="ctrl-lbl">Hi [Hz]</div><select id="bandHi"></select></div>
+      </div>
+      <div class="ctrl-g">
+        <div class="ctrl-lbl">Time Weighting</div>
+        <select id="timeWeight">
+          <option value="fast" selected>Fast (125 ms)</option>
+          <option value="slow">Slow (1 s)</option>
+          <option value="leq">Leq (window)</option>
+          <option value="maxhold">MaxHold</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+      <div class="ctrl-g">
+        <div class="ctrl-lbl">Leq Window [s]</div>
+        <input type="number" id="leqWin" value="1.0" step="0.1">
+      </div>
+      <button id="processBtn" class="primary" disabled style="width:100%;margin-top:8px;padding:10px">Process</button>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <div class="card-title">Log</div>
+      <div id="log"></div>
+    </div>
+
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-area">
+
+    <div class="card">
+      <div class="card-title" id="summaryTitle">Summary</div>
+      <div class="tabs" id="tabs" style="display:none"></div>
+      <div class="table-wrap" id="tableWrap"></div>
+      <div class="hint" style="margin-top:8px">周波数ヘッダをクリックで該当バンドへスクロール。表頭 = 周波数、表側 = 指標。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Band Plots</div>
+      <div id="plotsWrap"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- overlay -->
+<div id="overlay" role="progressbar" aria-label="Processing">
+  <div class="spinner"></div>
+  <div class="overlay-txt">計算中…</div>
+</div>
+
+<!-- acoustics-core.js をwindowに展開 -->
+<script type="module">
+import {
+  designButterworthBandpassSOS_N, bandEdges, sosFilter,
+  centersOct, centersThird, fullCenters, preferredLabel,
+  ewmaSquaredToSPL, movingLeqSPL, percentile, downsampleForPlot
+} from "./acoustics-core.js";
+Object.assign(window, {
+  designButterworthBandpassSOS_N, bandEdges, sosFilter,
+  centersOct, centersThird, fullCenters, preferredLabel,
+  ewmaSquaredToSPL, movingLeqSPL, percentile, downsampleForPlot
+});
+window._acousticsCoreReady = true;
+window.dispatchEvent(new Event('acoustics-ready'));
+</script>
+
+<script>
+const P0 = 2e-5;
+
+/* ── utils ── */
+function logln(s){
+  const el = document.getElementById('log');
+  const t  = new Date().toLocaleTimeString();
+  el.textContent += `[${t}] ${s}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(s){ document.getElementById('statusEl').textContent = s; logln(s); }
+function showOverlay(){ document.getElementById('overlay').classList.add('vis'); }
+function hideOverlay(){ document.getElementById('overlay').classList.remove('vis'); }
+
+window.addEventListener('error', e => setStatus('JS error: '+(e.message||e)));
+window.addEventListener('unhandledrejection', e => setStatus('Promise error: '+(e.reason?.message||String(e.reason))));
+
+/* ── global state ── */
+let jobs=[], activeJob=null, busy=false;
+
+/* ── CSV parse ── */
+function splitCSV(line){
+  const out=[]; let cur=''; let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){inQ=!inQ;continue;}
+    if(!inQ&&(ch===','||ch==='\t')){out.push(cur.trim());cur='';continue;}
+    cur+=ch;
+  }
+  out.push(cur.trim());
+  if(out.length===1&&out[0].includes(' ')) return out[0].split(/\s+/);
+  return out;
+}
+async function parseCSV(file, hasHeader){
+  const rows=[], decoder=new TextDecoder('utf-8');
+  let headerTokens=[], leftover='', firstChunk=true;
+  if(file.stream){
+    const reader=file.stream().getReader();
+    while(true){
+      const{done,value}=await reader.read(); if(done) break;
+      let txt=decoder.decode(value,{stream:true});
+      if(firstChunk){if(txt.startsWith('\uFEFF'))txt=txt.slice(1);firstChunk=false;}
+      txt=leftover+txt;
+      const lines=txt.split(/\r?\n/); leftover=lines.pop();
+      for(const l of lines){
+        const tl=l.trim(); if(!tl) continue;
+        if(hasHeader&&!headerTokens.length){headerTokens=splitCSV(tl);}
+        else rows.push(splitCSV(tl).map(t=>{const v=Number(t.replace(/,/g,''));return isFinite(v)?v:NaN;}));
+      }
+    }
+  } else {
+    const text=await file.text();
+    for(const l of text.replace(/\r/g,'').split('\n')){
+      const tl=l.trim(); if(!tl) continue;
+      if(hasHeader&&!headerTokens.length){headerTokens=splitCSV(tl);}
+      else rows.push(splitCSV(tl).map(t=>{const v=Number(t.replace(/,/g,''));return isFinite(v)?v:NaN;}));
+    }
+  }
+  if(leftover.trim()){
+    if(hasHeader&&!headerTokens.length) headerTokens=splitCSV(leftover.trim());
+    else rows.push(splitCSV(leftover.trim()).map(t=>{const v=Number(t.replace(/,/g,''));return isFinite(v)?v:NaN;}));
+  }
+  return{rows,headerTokens,headerLike:hasHeader};
+}
+
+/* ── WAV decode ── */
+function readWavHeader(buf){
+  const v=new DataView(buf);
+  const str=(o,n)=>String.fromCharCode(...new Uint8Array(buf,o,n));
+  if(str(0,4)!=='RIFF'||str(8,4)!=='WAVE') throw new Error('Not WAVE');
+  let off=12,ch=0,sr=0,ba=0,bps=0,af=0,data=-1,dl=0,cset=null;
+  while(off+8<=v.byteLength){
+    const id=str(off,4),len=v.getUint32(off+4,true); off+=8;
+    if(id==='fmt '){af=v.getUint16(off,true);ch=v.getUint16(off+2,true);sr=v.getUint32(off+4,true);ba=v.getUint16(off+12,true);bps=v.getUint16(off+14,true);
+      if(af===0xFFFE&&len>=26) af=v.getUint16(off+24,true);}   // WAVE_FORMAT_EXTENSIBLE: use the sub-format code
+    else if(id==='data'){data=off;dl=Math.min(len,v.byteLength-off);}
+    else if(id==='CSET'){try{cset=parseCSET(v,off,len);}catch(_){cset=null;}}
+    off+=len+(len&1);   // RIFF chunks are word-aligned
+  }
+  return{audioFormat:af,numChannels:ch,sampleRate:sr,bitsPerSample:bps,blockAlign:ba,dataOffset:data,dataLength:dl,cset};
+}
+/* DA-20 CSET chunk: per-channel name, sensor type, unit and value per bit (same layout as wav_Inspector.html). */
+function parseCSET(dv, off, size){
+  const rd=(o,n)=>{let s='';for(let i=0;i<n;i++){const c=dv.getUint8(o+i);if(c===0)break;s+=String.fromCharCode(c);}return s.trim();};
+  let p=off+12+2+2+8+8+2+2+2+2+40+8+16+16;          // common header up to the firmware versions
+  p+=2+2+2+4+2+4+2+8+8+16+4+2+2+2+24;               // trigger settings, range, reserved
+  const chBlock=114, n=Math.max(0,Math.floor((size-(p-off))/chBlock)), channels=[];
+  for(let i=0;i<n;i++){
+    let q=p+i*chBlock; const c={};
+    c.name=rd(q,40); q+=40; q+=2; c.enabled=!!dv.getInt16(q+2,true); q+=4; q+=2;
+    c.sensorType=dv.getInt16(q+2,true); q+=4; q+=2; q+=4; q+=2; q+=4; q+=2; q+=2;
+    c.unit=rd(q,8); q+=8; c.valuePerBit=dv.getFloat64(q,true);
+    channels.push(c);
+  }
+  return {channels};
+}
+function decodePCM(buf){
+  const h=readWavHeader(buf);
+  if(!h.blockAlign || !h.numChannels || !h.sampleRate || h.dataOffset<0) throw new Error('Invalid WAV header');
+  const v=new DataView(buf,h.dataOffset,h.dataLength);
+  const frames=Math.floor(h.dataLength/h.blockAlign);
+  const out=Array.from({length:h.numChannels},()=>new Float32Array(frames));
+  let p=0;
+  for(let i=0;i<frames;i++){
+    for(let c=0;c<h.numChannels;c++){
+      let y=0;
+      if(h.audioFormat===1){
+        if(h.bitsPerSample===16){y=v.getInt16(p,true)/32768;p+=2;}
+        else if(h.bitsPerSample===24){const b0=v.getUint8(p),b1=v.getUint8(p+1),b2=v.getUint8(p+2);let x=(b2<<16)|(b1<<8)|b0;if(x&0x800000)x|=0xFF000000;y=x/8388608;p+=3;}
+        else if(h.bitsPerSample===32){y=v.getInt32(p,true)/2147483648;p+=4;}
+        else throw new Error('PCM bits '+h.bitsPerSample);
+      } else if(h.audioFormat===3){
+        if(h.bitsPerSample!==32) throw new Error('float bits '+h.bitsPerSample);
+        y=v.getFloat32(p,true);p+=4;
+      } else throw new Error('fmt '+h.audioFormat);
+      out[c][i]=y;
+    }
+  }
+  return{sampleRate:h.sampleRate,numberOfChannels:h.numChannels,length:frames,bitsPerSample:h.bitsPerSample,audioFormat:h.audioFormat,
+         cset:h.cset,duration:frames/h.sampleRate,getChannelData:i=>out[i]};
+}
+
+/* ── band UI ── */
+function defaultBand(list,nominal){
+  return list.find(f=>window.preferredLabel(f)===nominal) ?? list[0];
+}
+function refreshBandUI(){
+  const type=document.getElementById('bandType').value;
+  const lo=document.getElementById('bandLo'), hi=document.getElementById('bandHi');
+  if(!window.fullCenters) return;            // filled in once acoustics-core.js has loaded
+  const list=window.fullCenters(type);
+  lo.innerHTML=hi.innerHTML=list.map(f=>`<option value="${f}">${bandLabel(f)}</option>`).join('');
+  lo.value=defaultBand(list,31.5); hi.value=defaultBand(list,8000);
+}
+function bandLabel(f){ return window.preferredLabel ? String(window.preferredLabel(f)) : String(Math.round(f)); }
+
+/* ── channel setup UI ── */
+function csetChannels(audio,nch){
+  const cs=audio?.cset?.channels; if(!cs||!cs.length||audio.audioFormat!==1) return null;
+  const list=cs.length===nch?cs:cs.filter(c=>c.enabled);
+  return list.length===nch?list:null;
+}
+function initialSetup(audio,nch,colNames){
+  const cal=csetChannels(audio,nch);
+  return Array.from({length:nch},(_,i)=>{
+    const cn=(colNames[i]||'').toLowerCase();
+    let role='Microphone', gain=1.0, unit='';
+    if(cn.includes('fh')||cn.includes('force')) role='Force hammer';
+    else if(cn.includes('acc')) role='Accelerometer';
+    const c=cal?.[i];
+    if(c && Number.isFinite(c.valuePerBit) && c.valuePerBit>0){
+      // decodePCM scales integers by 1/2^(bits-1); multiply back and apply the unit per bit.
+      gain=c.valuePerBit*Math.pow(2,audio.bitsPerSample-1); unit=c.unit;
+      if(c.sensorType===3) role='Accelerometer';
+    }
+    return {use:i===0,role,gain,unit};
+  });
+}
+function renderSetup(job){
+  const root=document.getElementById('setupBody');
+  const nch=job.setup.length, cal=csetChannels(job.audio,nch);
+  let html=(cal?`<div class="hint" style="margin-bottom:6px">DA-20 の校正値（CSET の value/bit）からゲインを入れました。単位：${cal.map(c=>c.unit||'—').join(' / ')}</div>`:'')+
+    '<table class="setup-table"><thead><tr><th>Use</th><th>CH</th><th>Role</th><th>Gain ×</th></tr></thead><tbody>';
+  for(let i=0;i<nch;i++){
+    const st=job.setup[i];
+    html+=`<tr>
+      <td style="text-align:center"><input type="checkbox" data-k="${i}" class="ck-use" ${st.use?'checked':''}></td>
+      <td style="font-family:var(--mono);font-size:.62rem;color:var(--accent2)">CH${i+1}</td>
+      <td><select data-k="${i}" class="sel-role">${['Force hammer','Accelerometer','Microphone'].map(r=>`<option value="${r}" ${st.role===r?'selected':''}>${r}</option>`).join('')}</select></td>
+      <td><input type="number" step="any" value="${st.gain}" data-k="${i}" class="num-gain"></td>
+    </tr>`;
+  }
+  html+='</tbody></table>';
+  root.innerHTML=html;
+  root.querySelectorAll('.ck-use').forEach(el=>el.addEventListener('change',()=>{
+    job.setup[+el.dataset.k].use=el.checked; invalidate(job);
+  }));
+  root.querySelectorAll('.sel-role').forEach(el=>el.addEventListener('change',()=>{
+    job.setup[+el.dataset.k].role=el.value; invalidate(job);
+  }));
+  root.querySelectorAll('.num-gain').forEach(el=>el.addEventListener('input',()=>{
+    const v=parseFloat(el.value); job.setup[+el.dataset.k].gain=isFinite(v)?v:1.0; invalidate(job);
+  }));
+}
+
+/* ── tabs ── */
+function buildTabs(job){
+  const nch=job.setup.length, colNames=job.colNames;
+  const tabsEl=document.getElementById('tabs');
+  tabsEl.innerHTML=''; tabsEl.style.display='flex';
+  function selectTab(tab){
+    tabsEl.querySelector('.active')?.classList.remove('active');
+    tab.classList.add('active'); job.channel=+tab.dataset.ch;
+    try{renderChannel(job,job.channel);}
+    catch(e){setStatus(`${job.file.name} — 表示エラー: ${e.message||e}`);}
+  }
+  for(let ch=0;ch<nch;ch++){
+    if(!job.setup[ch].use) continue;
+    const d=document.createElement('div'); d.className='tab';
+    if(job.channel===ch) d.classList.add('active');
+    const cn=colNames[ch]?colNames[ch].trim():('CH'+(ch+1));
+    d.textContent=`${cn} (${job.setup[ch].role})`;
+    d.dataset.ch=ch;
+    d.addEventListener('click',()=>selectTab(d));
+    tabsEl.appendChild(d);
+  }
+  const tab=tabsEl.querySelector('.active') || tabsEl.querySelector('.tab');
+  if(tab) selectTab(tab);
+}
+
+const fileZone=document.getElementById('fileZone'), fileInput=document.getElementById('fileInput');
+const fileSelect=document.getElementById('fileSelect'), loadBtn=document.getElementById('loadBtn');
+const processBtn=document.getElementById('processBtn'), csvSr=document.getElementById('csvSr');
+const hasHeader=document.getElementById('hasHeader');
+const settingIds=['bandType','bandLo','bandHi','timeWeight','leqWin'];
+
+function clearResults(){
+  document.getElementById('summaryTitle').textContent='Summary';
+  document.getElementById('tableWrap').innerHTML='';
+  document.getElementById('plotsWrap').innerHTML='';
+}
+function updateOption(job){
+  if(jobs.length>1) fileSelect.options[job.index].textContent=`${job.index+1}. ${job.file.name} — ${job.status}`;
+}
+function invalidate(job){
+  if(!job.loaded) return;
+  job.results=null; job.status='解析待ち'; updateOption(job);
+  document.getElementById('statusEl').textContent=jobs.length===1?job.status:`${job.file.name} — ${job.status}`;
+  clearResults(); buildTabs(job);
+}
+function syncControls(){
+  fileSelect.disabled=hasHeader.disabled=csvSr.disabled=busy;
+  loadBtn.disabled=busy;
+  processBtn.disabled=busy || !jobs.some(j=>j.loaded);
+  document.getElementById('setupCard').inert=busy;
+  document.getElementById('configCard').inert=busy;
+}
+function renderJob(){
+  const job=activeJob;
+  syncControls();
+  document.getElementById('setupCard').style.display=job.loaded?'block':'none';
+  document.getElementById('configCard').style.display=jobs.some(j=>j.loaded)?'block':'none';
+  // A failed file has no settings, but Process still applies to the successful files.
+  for(const group of document.querySelectorAll('#configCard > .ctrl-g, #configCard > .ctrl-row')){
+    group.style.display=job.loaded?'':'none';
+  }
+  hasHeader.checked=job.hasHeader;
+  csvSr.value=job.audio?.sampleRate ?? job.csvSrInput;
+  document.getElementById('bandType').value=job.settings.bandType;
+  refreshBandUI();
+  for(const id of settingIds.slice(1)){
+    if((id==='bandLo' || id==='bandHi') && !job.settings[id]) continue;
+    document.getElementById(id).value=job.settings[id];
+  }
+  clearResults();
+  const tabs=document.getElementById('tabs');
+  tabs.innerHTML=''; tabs.style.display=job.loaded?'flex':'none';
+  if(job.loaded){renderSetup(job); buildTabs(job);}
+}
+function selectFiles(files){
+  if(!files.length) return;
+  const defaults=Object.fromEntries(settingIds.map(id=>[id,document.getElementById(id).value]));
+  defaults.bandLo=defaults.bandHi='';  // Load starts with the standard band range.
+  // Single-file loads retain the last detected CSV rate and same-width channel setup.
+  const previousSingle=files.length===1 && jobs.length===1?jobs[0]:null;
+  jobs=Array.from(files,(file,index)=>({
+    file,index,format:['csv','txt'].includes(file.name.toLowerCase().split('.').pop())?'CSV':'WAV',
+    audio:null,csv:null,srCSV:previousSingle?.srCSV ?? 25600,csvSrInput:csvSr.value,hasHeader:hasHeader.checked,
+    colNames:[],setup:previousSingle?previousSingle.setup.map(channel=>({...channel})):[],settings:{...defaults},
+    results:null,channel:0,loaded:false,status:'未読込'
+  }));
+  fileInput.value='';  // Allow the same file to be picked again after a drop.
+  activeJob=jobs[0]; busy=false;
+  hideOverlay(); processBtn.classList.remove('processing'); processBtn.textContent='Process';
+  fileSelect.replaceChildren(); fileSelect.hidden=jobs.length===1;
+  if(!fileSelect.hidden){
+    for(const job of jobs){
+      const opt=document.createElement('option'); opt.value=job.index; fileSelect.appendChild(opt); updateOption(job);
+    }
+    fileSelect.value='0';
+  }
+  document.getElementById('fileName').textContent=jobs.map(j=>j.file.name).join(', ');
+  document.getElementById('statusEl').textContent='Ready';
+  renderJob();
+}
+fileInput.addEventListener('change',e=>selectFiles(e.target.files));
+fileSelect.addEventListener('change',()=>{activeJob=jobs[Number(fileSelect.value)]; renderJob();});
+['dragover','dragenter'].forEach(ev=>fileZone.addEventListener(ev,e=>{e.preventDefault();fileZone.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>fileZone.addEventListener(ev,e=>{e.preventDefault();fileZone.classList.remove('drag');
+  if(ev==='drop' && e.dataTransfer?.files) selectFiles(e.dataTransfer.files);
+}));
+csvSr.addEventListener('input',()=>{
+  if(!activeJob || activeJob.audio) return;
+  activeJob.csvSrInput=csvSr.value; invalidate(activeJob);
+});
+hasHeader.addEventListener('change',()=>{
+  if(!activeJob) return;
+  activeJob.hasHeader=hasHeader.checked;
+  if(activeJob.csv){
+    activeJob.csv=null; activeJob.loaded=false; activeJob.results=null;
+    activeJob.status='要再読込'; updateOption(activeJob); renderJob();
+    setStatus(`${activeJob.file.name} — ${activeJob.status}`);
+  }
+});
+for(const id of settingIds){
+  document.getElementById(id).addEventListener(id==='leqWin'?'input':'change',()=>{
+    if(id==='bandType') refreshBandUI();
+    if(!activeJob) return;
+    for(const key of settingIds) activeJob.settings[key]=document.getElementById(key).value;
+    invalidate(activeJob);
+  });
+}
+
+/* ── load ── */
+async function loadOne(job,isBatch){
+  const f=job.file;
+  let message;
+  if(job.format==='CSV'){
+    const csv=await parseCSV(f,job.hasHeader);
+    // auto-detect SR from timestamps
+    if(csv.rows.length>4){
+      const t=csv.rows.map(r=>r[0]).filter(v=>isFinite(v));
+      if(t.length>4){
+        const dt=[]; for(let i=1;i<t.length;i++){const d=t[i]-t[i-1];if(isFinite(d)&&d>0)dt.push(d);}
+        if(dt.length){
+          const sorted=Float64Array.from(dt).sort(), m=sorted[Math.floor(sorted.length/2)];
+          if(m>0){job.srCSV=1/m; job.csvSrInput=Math.round(job.srCSV);}
+        }
+      }
+    }
+    const nch=csv.headerLike?Math.max(0,csv.headerTokens.length-1):(csv.rows[0]?.length-1||0);
+    if(isBatch && (!csv.rows.length || !nch)) throw new Error('No channel data');
+    job.csv=csv; job.colNames=csv.headerLike?csv.headerTokens.slice(1):[];
+    if(job.setup.length!==nch) job.setup=initialSetup(null,nch,job.colNames);
+    message=`CSV: ${csv.rows.length} rows · ${nch} ch · SR≈${Number(job.csvSrInput)||job.srCSV} Hz`;
+  } else {
+    const audio=decodePCM(await f.arrayBuffer());
+    job.audio=audio; job.setup=initialSetup(audio,audio.numberOfChannels,[]);
+    message=`WAV: ${audio.numberOfChannels} ch · ${audio.sampleRate} Hz · ${audio.length} frames`;
+  }
+  job.settings.bandLo=job.settings.bandHi='';
+  job.loaded=true; job.status=message;
+}
+loadBtn.addEventListener('click', async()=>{
+  if(busy || !jobs.length) return;
+  const batch=jobs;
+  busy=true; syncControls();
+  for(const job of batch){
+    if(batch.length>1 && job.loaded) continue;
+    setStatus('Loading '+job.file.name+' …');
+    job.loaded=false; job.results=null;
+    try{await loadOne(job,batch.length>1);}
+    catch(e){job.status=job.format+' error: '+(e.message||e);}
+    if(batch!==jobs) return;
+    updateOption(job);
+    setStatus(batch.length===1?job.status:`${job.index+1}. ${job.file.name}: ${job.status}`);
+  }
+  if(batch.length>1) setStatus(`Load: ${batch.filter(j=>j.loaded).length}/${batch.length} 件成功`);
+  busy=false; renderJob();
+});
+
+/* ── process ── */
+function processOne(job){
+    const {bandType,bandLo,bandHi,timeWeight:timeMode}=job.settings;
+    if(!window.fullCenters) throw new Error('acoustics-core.js の読み込みを待っています。少し待ってから再実行してください。');
+    const bw=bandType==='oct'?1:3;
+    const centersAll=window.fullCenters(bandType);
+    const lo=Number(bandLo)||defaultBand(centersAll,31.5);
+    const hi=Number(bandHi)||defaultBand(centersAll,8000);
+    const leqWin=Math.max(1e-3,Number(job.settings.leqWin)||1);
+    const N=36;
+
+    let sr, getData;
+    if(job.audio){
+      sr=job.audio.sampleRate; getData=i=>job.audio.getChannelData(i);
+    } else {
+      sr=Number(job.csvSrInput)||job.srCSV;
+      getData=i=>{
+        const ci=i+1;
+        const arr=new Float32Array(job.csv.rows.length);
+        for(let r=0;r<job.csv.rows.length;r++){const v=Number(job.csv.rows[r][ci]);arr[r]=isFinite(v)?v:0;}
+        return arr;
+      };
+    }
+
+    const inRange=centersAll.filter(f=>f>=lo-1e-6&&f<=hi+1e-6);
+    const centers=inRange.filter(f=>window.bandEdges(f,bw)[1]<0.45*sr);
+    if(centers.length<inRange.length) logln(`Fs=${sr} Hz のため ${inRange.length-centers.length} 帯域（上端がナイキスト付近）を除外`);
+    const usedIdx=job.setup.map((s,i)=>s.use?i:-1).filter(i=>i>=0);
+    const results=[];
+
+    for(const ch of usedIdx){
+      const cfg=job.setup[ch];
+      let x=getData(ch);
+      if(!x||!x.length){setStatus(`CH${ch+1}: データなし`);continue;}
+      if(cfg.gain!==1){const xx=new Float32Array(x.length);for(let i=0;i<x.length;i++)xx[i]=x[i]*cfg.gain;x=xx;}
+      const byBand={};
+      for(const fc of centers){
+        const sos=window.designButterworthBandpassSOS_N(fc,sr,N,bw);
+        const y=window.sosFilter(x,sos);
+        const T=y.length/sr;
+        let mean_p2=0; for(let k=0;k<y.length;k++) mean_p2+=y[k]*y[k]; mean_p2/=Math.max(1,y.length);
+        const Leq=10*Math.log10(Math.max(1e-24,mean_p2/(P0*P0)));
+        const LE =Leq+10*Math.log10(Math.max(1e-24,T));
+        const sFast=window.ewmaSquaredToSPL?window.ewmaSquaredToSPL(y,sr,0.125):y.map(v=>20*Math.log10(Math.max(1e-12,Math.abs(v))/P0));
+        const sSlow=window.ewmaSquaredToSPL?window.ewmaSquaredToSPL(y,sr,1.0):sFast;
+        const sLeq =window.movingLeqSPL?window.movingLeqSPL(y,sr,leqWin):sFast;
+        let series;
+        if(timeMode==='fast'||timeMode==='none') series=sFast;
+        else if(timeMode==='slow') series=sSlow;
+        else if(timeMode==='leq') series=sLeq;
+        else { let mx=-1e9; series=new Float32Array(sFast.length); for(let k=0;k<sFast.length;k++){mx=Math.max(mx,sFast[k]);series[k]=mx;} }
+        let Lfmax=-1e9; for(const v of sFast) if(v>Lfmax) Lfmax=v;
+        let Lsmax=-1e9; for(const v of sSlow) if(v>Lsmax) Lsmax=v;
+        const pct=window.percentile?window.percentile.bind(window):((arr,p)=>{const a=Float64Array.from(arr).sort();const pos=(a.length-1)*p;const lo=Math.floor(pos),hi=Math.ceil(pos),w=pos-lo;return(1-w)*a[lo]+w*a[hi];});
+        byBand[fc]={y,sFast,sr,Leq,LE,Lfmax,Lsmax,L05:pct(series,.95),L10:pct(series,.90),L50:pct(series,.50),L90:pct(series,.10),L95:pct(series,.05)};
+      }
+      results.push({channelIndex:ch,role:cfg.role,byBand,centers,sr});
+    }
+    return {results,centers,sr};
+}
+
+processBtn.addEventListener('click', async()=>{
+  if(busy || !jobs.some(j=>j.loaded)) return;
+  const batch=jobs;
+  busy=true;
+  processBtn.classList.add('processing'); processBtn.textContent='処理中…';
+  syncControls(); clearResults(); showOverlay(); setStatus('Processing…');
+  try{
+    for(const job of batch){
+      if(!job.loaded || (batch.length>1 && job.results)) continue;
+      await new Promise(r=>setTimeout(r,20));
+      if(batch!==jobs) return;
+      try{
+        const result=processOne(job);
+        if(batch.length>1 && !result.results.length) throw new Error('データのあるチャンネルを選択してください');
+        if(batch.length>1 && !result.centers.length) throw new Error('指定範囲に解析できる帯域がありません');
+        job.results=result; job.status='Done';
+      }catch(e){job.results=null; job.status='Process error: '+(e.message||e);}
+      updateOption(job);
+      setStatus(batch.length===1?job.status:`${job.index+1}. ${job.file.name}: ${job.status}`);
+    }
+    if(batch.length>1) setStatus(`Process: ${batch.filter(j=>j.results).length}/${batch.length} 件成功`);
+  }finally{
+    if(batch===jobs){
+      busy=false; hideOverlay(); processBtn.classList.remove('processing'); processBtn.textContent='Process';
+      renderJob();
+    }
+  }
+});
+
+/* ── render channel ── */
+function bandPlotTemplate(){
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue('--ac-' + name).trim();
+  const surface = token('surface'), border = token('border'), text = token('text');
+  const axis = {color:text, gridcolor:border, linecolor:border, zerolinecolor:border};
+  return {
+    layout:{
+      paper_bgcolor:surface, plot_bgcolor:surface,
+      font:{family:token('font'), color:text},
+      xaxis:axis, yaxis:axis, yaxis2:axis,
+      colorway:[token('link'), token('success'), token('warning')],
+      annotationdefaults:{bgcolor:surface, font:{color:token('warning')}}
+    },
+    data:{scatter:[{}, {}, {marker:{line:{color:text}}}]}
+  };
+}
+
+window.addEventListener('ac-theme-change', () => {
+  const template = bandPlotTemplate();
+  for(const plot of document.querySelectorAll('#plotsWrap .band-plot')){
+    if(plot.data) Plotly.relayout(plot, {template});
+  }
+});
+
+function renderChannel(job,ch){
+  if(!job.results){return;}
+  const rec=job.results.results.find(r=>r.channelIndex===ch);
+  if(!rec){clearResults();return;}
+  const isCSV=job.csv?.headerLike;
+  const chName=(isCSV&&job.csv.headerTokens[ch+1])?job.csv.headerTokens[ch+1].trim():('CH'+(ch+1));
+  document.getElementById('summaryTitle').textContent=`CH: ${chName} (${rec.role}) — ${job.settings.bandType==='oct'?'1/1':'1/3'} octave`;
+
+  const centers=rec.centers;
+  const metrics=[
+    {key:'Lfmax',label:'Lfmax [dB]'},
+    {key:'Lsmax',label:'Lsmax [dB]'},
+    {key:'Leq',  label:'Leq [dB]'},
+    {key:'LE',   label:'LE [dB]'},
+    {key:'L05',  label:'L05'},
+    {key:'L10',  label:'L10'},
+    {key:'L50',  label:'L50'},
+    {key:'L90',  label:'L90'},
+    {key:'L95',  label:'L95'},
+  ];
+
+  let html='<table><thead><tr><th>Metric</th>';
+  for(const f of centers) html+=`<th class="fc-head" data-f="${f}">${bandLabel(f)}</th>`;
+  html+='</tr></thead><tbody>';
+  for(const m of metrics){
+    html+=`<tr><td>${m.label}</td>`;
+    for(const f of centers){
+      const s=rec.byBand[f];
+      const v=s?s[m.key]:null;
+      html+=`<td>${(typeof v==='number')?v.toFixed(1):''}</td>`;
+    }
+    html+='</tr>';
+  }
+  html+='</tbody></table>';
+  const wrap=document.getElementById('tableWrap');
+  wrap.innerHTML=html;
+  wrap.querySelectorAll('th.fc-head').forEach(th=>{
+    th.title='クリックで該当バンドへスクロール';
+    th.addEventListener('click',()=>{
+      const target=document.getElementById(`band-${Math.round(Number(th.dataset.f))}`);
+      if(target) target.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+  });
+
+  const host=document.getElementById('plotsWrap'); host.innerHTML='';
+  const template=bandPlotTemplate();
+  for(const f of centers){
+    const m=rec.byBand[f]; if(!m) continue;
+    const div=document.createElement('div'); div.className='band-plot'; div.id=`band-${Math.round(f)}`; host.appendChild(div);
+    const sr=m.sr;
+    const xArr=Array.from({length:m.y.length},(_,i)=>i/sr);
+    const ds1=window.downsampleForPlot?window.downsampleForPlot(xArr,m.y,2000):{x:xArr,y:Array.from(m.y)};
+    const ds2=window.downsampleForPlot?window.downsampleForPlot(xArr,m.sFast,2000):{x:xArr,y:Array.from(m.sFast)};
+    let kmax=0; for(let k=1;k<m.sFast.length;k++) if(m.sFast[k]>m.sFast[kmax]) kmax=k;
+    const tmax=kmax/sr;
+    Plotly.react(div,[
+      {x:ds1.x,y:ds1.y,name:'BP signal',mode:'lines',line:{width:1}},
+      {x:ds2.x,y:ds2.y,name:'Lfmax (Fast)',mode:'lines',line:{width:1.5},yaxis:'y2'},
+      {x:[tmax],y:[m.Lfmax],name:'Lfmax',mode:'markers',marker:{symbol:'diamond',size:9,line:{width:1}},yaxis:'y2'}
+    ],{
+      template, font:{size:10},
+      title:{text:`${bandLabel(f)} Hz`,font:{size:11},x:0.02,xanchor:'left'},
+      margin:{l:50,r:50,t:28,b:30},
+      xaxis:{title:'t [s]'},
+      yaxis:{title:'Pa'},
+      yaxis2:{title:'dB',overlaying:'y',side:'right'},
+      legend:{orientation:'h',y:-0.15,bgcolor:'rgba(0,0,0,0)',font:{size:9}},
+      annotations:[{x:tmax,y:m.Lfmax,text:`${m.Lfmax.toFixed(1)} dB`,yref:'y2',showarrow:false,yshift:10,font:{size:9}}]
+    });
+  }
+}
+
+if(window._acousticsCoreReady) refreshBandUI(); else window.addEventListener('acoustics-ready', refreshBandUI, {once:true});
+</script>
+</body>
+</html>

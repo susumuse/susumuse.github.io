@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<script id="ac-theme">
+(() => {
+  const key = 'ac-tools-theme-v1';
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const valid = value => ['auto', 'light', 'dark', 'black'].includes(value);
+  let mode = 'auto';
+  try {
+    const saved = localStorage.getItem(key);
+    if (valid(saved)) mode = saved;
+  } catch { /* Storage can be unavailable for a local file. */ }
+
+  function apply() {
+    const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : (mode === 'black' ? 'dark' : mode);
+    const changed = document.documentElement.dataset.theme !== theme;
+    document.documentElement.dataset.theme = theme;
+    for (const button of document.querySelectorAll('.ac-modes button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.acMode === (mode === 'black' ? 'dark' : mode)));
+    }
+    if (changed) window.dispatchEvent(new Event('ac-theme-change'));
+  }
+
+  apply();
+  document.addEventListener('DOMContentLoaded', apply, { once: true });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('.ac-modes button');
+    if (!button) return;
+    mode = button.dataset.acMode;
+    try { localStorage.setItem(key, mode); } catch { /* Keep this tab's selection. */ }
+    apply();
+  });
+  system.addEventListener('change', () => { if (mode === 'auto') apply(); });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) {
+      mode = valid(event.newValue) ? event.newValue : 'auto';
+      apply();
+    }
+  });
+})();
+</script>
+<style id="ac-tokens">
+/* Shared appearance for the standalone acoustic tools. */
+:root {
+  --ac-font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", Meiryo, sans-serif;
+  --ac-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --ac-space-1: 4px;
+  --ac-space-2: 8px;
+  --ac-space-3: 12px;
+  --ac-space-4: 16px;
+  --ac-space-5: 24px;
+  --ac-radius: 8px;
+}
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --ac-bg: #f4f7f7; --ac-surface: #ffffff; --ac-surface-alt: #e8eff0;
+  --ac-text: #182b32; --ac-muted: #475c64; --ac-border: #71858c;
+  --ac-primary: #135b70; --ac-primary-hover: #0c485a; --ac-on-primary: #ffffff;
+  --ac-link: #105c76; --ac-focus: #036b88;
+  --ac-danger: #9c343c; --ac-success: #216341; --ac-warning: #795205;
+  --ac-backdrop: rgb(11 21 26 / 58%);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ac-bg: #111a1e; --ac-surface: #19252a; --ac-surface-alt: #233238;
+  --ac-text: #eef5f6; --ac-muted: #b5c7cc; --ac-border: #647b83;
+  --ac-primary: #83d5e6; --ac-primary-hover: #a7e5f0; --ac-on-primary: #082731;
+  --ac-link: #91ddef; --ac-focus: #8ae3fb;
+  --ac-danger: #ff9ca3; --ac-success: #8bdfad; --ac-warning: #f1ce83;
+  --ac-backdrop: rgb(3 9 12 / 72%);
+}
+:where(body) { color: var(--ac-text); background: var(--ac-bg); font-family: var(--ac-font); }
+:where(h1, h2, h3, h4) { font-family: var(--ac-font); line-height: 1.35; }
+:where(a) { color: var(--ac-link); }
+:where(code, pre, kbd, samp) { font-family: var(--ac-mono); }
+:where(.card) {
+  padding: var(--ac-space-4); border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius); background: var(--ac-surface);
+}
+:where(th, td) { padding: var(--ac-space-2); border-color: var(--ac-border); }
+:where(th) { color: var(--ac-text); background: var(--ac-surface-alt); }
+:where(button, .btn) {
+  font-family: var(--ac-font); font-size: .9375rem; line-height: 1.35;
+  min-height: 36px; padding: var(--ac-space-2) var(--ac-space-3);
+  color: var(--ac-text); background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: var(--ac-radius); cursor: pointer;
+}
+:where(button.primary, .btn-primary) { background: var(--ac-primary); color: var(--ac-on-primary); }
+:where(button:disabled) { cursor: default; }
+:where(select, textarea, input:not([type]), input:is([type="text"], [type="number"], [type="url"], [type="search"], [type="file"])) {
+  color: var(--ac-text); background: var(--ac-surface); font-family: var(--ac-font);
+  border: 1px solid var(--ac-border); border-radius: var(--ac-radius);
+  padding: var(--ac-space-1) var(--ac-space-2);
+}
+:where(input, select) { accent-color: var(--ac-primary); }
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RT Estimator — Clap Method</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg: var(--ac-bg);
+  --bg2: var(--ac-surface);
+  --bg3: var(--ac-surface-alt);
+  --border: var(--ac-border);
+  --border2: var(--ac-border);
+  --text: var(--ac-text);
+  --dim: var(--ac-muted);
+  --bright: var(--ac-text);
+  --accent: var(--ac-primary);
+  --accent2: var(--ac-link);
+  --ok: var(--ac-success);
+  --ok-bg: var(--ac-surface-alt);
+  --ng: var(--ac-danger);
+  --ng-bg: var(--ac-surface-alt);
+  --warn: var(--ac-warning);
+  --mono: var(--ac-mono);
+  --serif: var(--ac-font);
+  --jp: var(--ac-font);
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--jp);font-size:15px;line-height:1.7;min-height:100vh}
+
+.ac-appbar{
+  position:sticky;top:0;z-index:100;
+  background:var(--ac-surface);
+  border-bottom:1px solid var(--border);
+}
+.nav-inner{
+  max-width:1100px;margin:0 auto;padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.nav-brand{display:flex;flex-direction:column;gap:2px}
+.nav-title{font-family:var(--serif);font-size:1.15rem;font-weight:500;color:var(--bright)}
+.nav-sub{font-family:var(--mono);font-size:.75rem;letter-spacing:0.12em;color:var(--dim);text-transform:uppercase}
+.nav-actions{display:flex;gap:8px}
+.btn-lang{
+  font-family:var(--mono);font-size:.75rem;letter-spacing:.12em;
+  background:transparent;border:1px solid var(--border2);color:var(--dim);
+  padding:5px 10px;border-radius:var(--ac-radius);cursor:pointer;transition:border-color .2s;
+}
+.btn-lang:hover,.btn-lang.active{background:var(--accent);border-color:var(--accent);color:var(--ac-on-primary)}
+
+main{max-width:1100px;margin:0 auto;padding:24px 24px 60px}
+.grid{display:grid;gap:14px}
+
+.card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--ac-radius);
+  padding:var(--ac-space-5);position:relative;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),transparent);opacity:.45;
+}
+.card-title{
+  font-family:var(--mono);font-size:.75rem;letter-spacing:.28em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:16px;display:flex;align-items:center;gap:12px;
+}
+.card-title::after{content:'';flex:1;height:1px;background:var(--border2)}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.ctrl-g{display:flex;flex-direction:column;gap:4px}
+.ctrl-lbl{font-family:var(--mono);font-size:.75rem;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+
+button{
+  font-family:var(--mono);font-size:.875rem;letter-spacing:.03em;
+  padding:8px 15px;border:1px solid var(--border2);border-radius:var(--ac-radius);
+  background:transparent;color:var(--accent2);cursor:pointer;transition:border-color .18s;white-space:nowrap;
+}
+button:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--ac-on-primary)}
+button:disabled{background:var(--bg3);color:var(--dim);cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--ac-on-primary)}
+button.primary:hover:not(:disabled){background:var(--ac-primary-hover)}
+button.recording,button.recording:hover:not(:disabled){
+  background:var(--ng);border-color:var(--ng);color:var(--ac-on-primary);
+  animation:prec 1.1s ease-in-out infinite;
+}
+@keyframes prec{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.45)}55%{box-shadow:0 0 0 7px rgba(248,113,113,0)}}
+
+select,input[type="number"]{
+  font-family:var(--mono);font-size:1rem;
+  background:var(--ac-surface);color:var(--text);
+  border:1px solid var(--border2);border-radius:var(--ac-radius);
+  padding:7px 10px;transition:border-color .18s;
+}
+select:focus-visible,input:focus-visible{outline:3px solid var(--ac-focus);outline-offset:2px;border-color:var(--ac-focus)}
+
+.check-row{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.82rem;color:var(--text)}
+input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+
+.pill{
+  font-family:var(--mono);font-size:0.6rem;letter-spacing:.1em;
+  padding:4px 10px;border-radius:2px;
+  background:var(--bg3);border:1px solid var(--border2);color:var(--dim);display:inline-block;
+}
+.pill.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.pill.ng{background:var(--ng-bg);border-color:var(--ng);color:var(--ng)}
+.pill.active{border-color:var(--warn);color:var(--warn)}
+
+.hint{
+  font-size:0.8rem;color:var(--dim);line-height:1.85;
+  border-left:2px solid var(--border2);padding-left:12px;margin-top:10px;
+}
+.hint b{color:var(--text)}
+
+audio{width:100%;margin-top:10px;display:none;color-scheme:inherit}
+
+.file-lbl{
+  font-family:var(--mono);font-size:0.65rem;letter-spacing:.08em;
+  padding:7px 14px;border:1px dashed var(--border2);border-radius:var(--ac-radius);
+  color:var(--dim);cursor:pointer;transition:border-color .2s;display:inline-block;
+}
+.file-lbl:hover{border-color:var(--accent);color:var(--accent)}
+input[type="file"]{display:none}
+
+.save-row{display:flex;align-items:center;gap:10px;margin-top:10px;font-family:var(--mono);font-size:0.65rem;color:var(--dim)}
+.save-dots{display:flex;gap:5px}
+.dot{width:9px;height:9px;border-radius:50%;border:1px solid var(--border2);transition:all .3s}
+.dot.filled{background:var(--ok);border-color:var(--ok)}
+
+.overall-row{
+  display:flex;align-items:center;gap:14px;padding:12px 0;
+  border-top:1px solid var(--border);margin-top:12px;
+}
+.overall-lbl{font-family:var(--mono);font-size:.75rem;letter-spacing:.15em;color:var(--dim)}
+.overall-val{font-family:var(--mono);font-size:1.05rem;font-weight:700}
+.overall-val.ok{color:var(--ok)}.overall-val.ng{color:var(--ng)}
+.overall-note{font-family:var(--mono);font-size:.75rem;color:var(--dim)}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:0.8rem}
+thead tr{border-bottom:1px solid var(--border2)}
+th{
+  font-family:var(--mono);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);padding:8px 11px;text-align:right;white-space:nowrap;
+}
+th:first-child{text-align:left}
+td{
+  padding:9px 11px;text-align:right;border-bottom:1px solid var(--border);
+  font-variant-numeric:tabular-nums;color:var(--text);
+}
+td:first-child{text-align:left;font-family:var(--mono);font-size:0.73rem;color:var(--accent2)}
+tr:hover td{background:var(--bg3)}
+.j-ok{color:var(--ok);font-weight:700}.j-ng{color:var(--ng)}.j-na{color:var(--dim)}
+.wm{color:var(--warn);font-size:.6rem;vertical-align:super;margin-left:1px}
+
+.note-footer{
+  margin-top:10px;font-size:0.73rem;color:var(--dim);
+  border-top:1px solid var(--border);padding-top:8px;line-height:1.9;
+}
+.note-footer b{color:var(--warn)}
+
+.decay-bar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.manual-panel{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:var(--ac-radius);
+  padding:14px;margin-top:10px;display:none;
+}
+.manual-panel.vis{display:block}
+.manual-inner{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.manual-res{font-family:var(--mono);font-size:0.72rem;color:var(--ok);margin-left:4px}
+.manual-head{font-family:var(--mono);font-size:0.6rem;letter-spacing:.12em;color:var(--accent);margin-bottom:10px}
+
+.wave-view{--wave-pre:#7895af;--wave-post:#6d987e;--wave-peak:#750e1c}
+:root[data-theme="dark"] .wave-view{--wave-pre:#577b9b;--wave-post:#538166;--wave-peak:#ffd5d8}
+#wave{width:100%;height:130px;display:block;border-radius:var(--ac-radius);background:var(--ac-surface)}
+.wave-legend{display:flex;gap:16px;margin-top:8px;font-size:0.7rem;color:var(--dim)}
+.leg-dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+
+@media(max-width:640px){
+  main{padding:14px 12px 48px}
+  th,td{padding:7px 8px;font-size:.72rem}
+}
+
+#decayPlot .modebar { background: var(--ac-surface) !important; }
+#decayPlot .modebar-btn path { fill: var(--ac-muted) !important; }
+#decayPlot .hovertext path { fill: var(--ac-surface-alt) !important; stroke: var(--ac-border) !important; }
+#decayPlot .hovertext text { fill: var(--ac-text) !important; font-family: var(--ac-font) !important; }
+</style>
+<style>
+html:has(#sample-gate[open]), body:has(#sample-gate[open]) { overflow: hidden; }
+#sample-gate {
+  box-sizing: border-box; width: min(28rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
+  margin: auto; padding: 20px; overflow: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 8px; background: var(--bg2); color: var(--text);
+  font-family: inherit; font-size: 16px; line-height: 1.6;
+}
+#sample-gate::backdrop { background: rgba(0, 0, 0, .6); }
+#sample-gate p { margin: 0 0 16px; font-size: inherit; }
+#sample-gate form { margin: 0; text-align: right; }
+#sample-gate button {
+  min-width: 64px; min-height: 44px; padding: 6px 16px; border: 0; border-radius: 6px;
+  background: var(--accent2); color: var(--bg); font: inherit; cursor: pointer;
+}
+</style>
+<style id="ac-components">
+/* Keep shared controls legible alongside each tool's own component rules. */
+html :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="hidden"], [type="color"]), select, textarea) {
+  font-size: max(16px, 1em);
+}
+html ::placeholder { color: var(--ac-muted); opacity: 1; }
+html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ac-focus); outline-offset: 2px;
+}
+.ac-header {
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--ac-space-2) var(--ac-space-4); min-height: 56px; height: auto;
+  padding: var(--ac-space-2) var(--ac-space-4);
+  border-bottom: 1px solid var(--ac-border); background: var(--ac-surface); color: var(--ac-text);
+}
+.ac-header :is(h1, .ac-title) {
+  margin: 0; color: var(--ac-text); font: 700 clamp(1.125rem, 1.6vw, 1.4rem)/1.35 var(--ac-font);
+  letter-spacing: normal; white-space: normal;
+}
+.ac-header .ac-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--ac-space-3);
+  margin-inline-start: auto; font: 500 14px/1.4 var(--ac-font); white-space: nowrap;
+}
+.ac-header .ac-home { color: var(--ac-link); font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.ac-header .ac-modes {
+  display: inline-flex; align-items: stretch; gap: 0; padding: 2px;
+  background: var(--ac-surface-alt); border: 1px solid var(--ac-border); border-radius: var(--ac-radius);
+}
+.ac-header .ac-modes button {
+  box-sizing: border-box; margin: 0; padding: var(--ac-space-1) var(--ac-space-2);
+  min-height: 32px; width: auto; min-width: 0; border: 0; border-radius: calc(var(--ac-radius) - 2px);
+  background: transparent; color: var(--ac-text); font: inherit; line-height: 1.4; cursor: pointer;
+}
+.ac-header .ac-modes button:hover { text-decoration: underline; }
+.ac-header .ac-modes button[aria-pressed="true"] { background: var(--ac-primary); color: var(--ac-on-primary); }
+dialog:is(#sample-gate, #sample-notice, #gate) {
+  background: var(--ac-surface); color: var(--ac-text); border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius); padding: var(--ac-space-5); font: 400 16px/1.6 var(--ac-font);
+}
+dialog:is(#sample-gate, #sample-notice, #gate)::backdrop { background: var(--ac-backdrop); }
+dialog:is(#sample-gate, #sample-notice, #gate) :is(p, label, .gate-title, .gate-body) { color: var(--ac-text); }
+dialog:is(#sample-gate, #sample-notice, #gate) button {
+  min-width: 64px; min-height: 44px; padding: var(--ac-space-2) var(--ac-space-4);
+  color: var(--ac-on-primary); background: var(--ac-primary); border: 0;
+  border-radius: var(--ac-radius); font: 600 1rem/1.4 var(--ac-font);
+}
+dialog:is(#sample-gate, #sample-notice, #gate) button:hover { background: var(--ac-primary-hover); }
+@media print { .ac-header .ac-actions { display: none; } }
+</style>
+<style id="ac-mobile">
+@media screen and (max-width: 768px) {
+  .ac-header .ac-modes button { min-width: 44px; min-height: 44px; }
+  .ac-header .ac-home { display: inline-flex; align-items: center; min-height: 44px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  main select { height: 44px; }
+  .ctrl-g, .ctrl-g select { max-width: 100%; }
+  .card:has(> #decayPlot) { overflow-x: auto; }
+  #decayPlot.js-plotly-plot { min-width: 30rem; }
+  .js-plotly-plot .plotly .modebar {
+    right: 0; display: flex; max-width: 100%; overflow-x: auto;
+  }
+  .js-plotly-plot .plotly .modebar-group { flex: none; }
+  .js-plotly-plot .plotly .modebar-btn {
+    box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; padding: 0;
+  }
+  .wave-legend, .overall-row { flex-wrap: wrap; }
+  .nav-actions button, main button, main select, main input[type="number"],
+  .file-lbl, .check-row { min-height: 44px; min-width: 44px; }
+  .file-lbl { display: inline-flex; align-items: center; }
+  .check-row input { flex: none; font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<dialog id="sample-gate" lang="ja" aria-label="サンプル利用上の注意" aria-describedby="sample-gate-message">
+  <p id="sample-gate-message">このツールはサンプル（コンセプト）です。計算・測定結果の正確性は保証できません。実務の判断には使用しないでください。</p>
+  <form method="dialog"><button type="submit" autofocus>OK</button></form>
+</dialog>
+<script>
+{
+  const gate = document.getElementById('sample-gate');
+  gate.addEventListener('cancel', event => event.preventDefault());
+  gate.showModal();
+}
+</script>
+
+<header class="ac-appbar">
+  <div class="nav-inner ac-header">
+    <div class="nav-brand">
+      <h1 class="nav-title">手をたたいて残響時間を推定</h1>
+      <div class="nav-sub">RT Estimator &middot; Clap Method &middot; Building Acoustics</div>
+    </div>
+    <div class="nav-actions">
+      <button class="btn-lang active" id="btnJP">JP</button>
+      <button class="btn-lang" id="btnEN">EN</button>
+    </div>
+  <div class="ac-actions" lang="ja">
+      <a class="ac-home" href="index.html">ツール一覧</a>
+      <div class="ac-modes" role="group" aria-label="表示テーマ">
+        <button type="button" data-ac-mode="auto" aria-pressed="true" title="OSの配色に合わせる">自動</button>
+        <button type="button" data-ac-mode="light" aria-pressed="false">ライト</button>
+        <button type="button" data-ac-mode="dark" aria-pressed="false">ダーク</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="grid">
+
+<!-- 1) 測定 -->
+<section class="card">
+  <div class="card-title" data-i18n="sec1">1 · 測定と入力</div>
+  <div class="controls">
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="recLenL">録音長 [秒]</div>
+      <input type="number" id="recSec" value="5" min="2" max="30" step="1" style="width:68px">
+    </div>
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="measCountL">測定点数</div>
+      <select id="measCount" style="width:58px">
+        <option value="1" selected>1</option>
+        <option value="3">3</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+    <button class="primary" id="btnRecord" data-i18n="recStart">録音開始</button>
+    <button id="btnStop" disabled data-i18n="stop">停止</button>
+    <button id="btnCommit" disabled data-i18n="saveThis">この測定を保存</button>
+    <button id="btnAvg" disabled data-i18n="avg">平均を計算</button>
+    <label class="file-lbl" for="fileInput" data-i18n="fileLabel">ファイルを読込</label>
+    <input type="file" id="fileInput" accept=".wav,.mp3,.m4a,.aac,.webm,audio/*">
+    <span id="stateEl" class="pill">idle</span>
+  </div>
+  <audio id="player" controls playsinline></audio>
+  <p class="hint" data-i18n="hint1">
+    静かな部屋で、<b>ボタンを押して約1秒後に1回だけ強く手を叩いてください</b>。端末側のNR/AGCは無効化要求を出しますが、OS依存で完全には止まりません。
+  </p>
+  <p class="hint" style="font-size:.72rem;margin-top:5px" data-i18n="constraint">
+    echoCancellation=false &middot; noiseSuppression=false &middot; autoGainControl=false（適用可否は端末次第）
+  </p>
+  <div class="save-row">
+    <span data-i18n="savedCount">保存済み:</span>
+    <span id="savedNum" style="color:var(--text)">0</span>/<span id="targetNum">1</span>
+    <div class="save-dots" id="saveDots"></div>
+  </div>
+</section>
+
+<!-- 2) 解析設定 -->
+<section class="card">
+  <div class="card-title" data-i18n="sec2">2 · 解析・判定設定</div>
+  <div class="controls">
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="bandL">帯域種別</div>
+      <select id="bandType">
+        <option value="ob" selected>1/1 Octave（63 Hz – 4 kHz）</option>
+        <option value="tb">1/3 Octave（50 Hz – 4 kHz）</option>
+      </select>
+    </div>
+    <button class="primary" id="btnAnalyze" disabled data-i18n="analyze">解析する</button>
+    <button id="btnDownloadCsv" disabled data-i18n="saveCsv">CSV保存</button>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:10px">
+    <label class="check-row"><input type="checkbox" id="snrInclude63" checked><span data-i18n="include63">判定に63 Hzを含める</span></label>
+    <label class="check-row"><input type="checkbox" id="noiseComp" checked><span data-i18n="bgsub">ノイズ補償（Lundeby 法で積分の終点を決め、残りを指数減衰で補う）</span></label>
+    <label class="check-row"><input type="checkbox" id="manualRegress"><span data-i18n="manualChk">手動回帰区間モード</span></label>
+  </div>
+  <p class="hint" data-i18n="snrRule">
+    SNR = <b>手拍子直後200 ms</b>の平均パワー ÷ <b>手拍子前0.5 s</b>の平均パワー（10log₁₀）。中央値SNR ≥ 20 dB → <b>OK</b>。
+  </p>
+  <div class="overall-row">
+    <span class="overall-lbl" data-i18n="overall">OVERALL</span>
+    <span id="overallJudge" class="overall-val ng">—</span>
+    <span id="overallNote" class="overall-note"></span>
+  </div>
+</section>
+
+<!-- 3) 結果テーブル -->
+<section class="card">
+  <div class="card-title" data-i18n="sec3">3 · 結果（帯域別）</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-i18n="fc">fc [Hz]</th>
+          <th>EDT [s]</th><th>T10 [s]</th><th>T20 [s]</th><th>T30 [s]</th>
+          <th data-i18n="r2rep">R²</th>
+          <th>SNR [dB]</th>
+          <th>DR [dB]</th>
+          <th data-i18n="judgeH">判定</th>
+        </tr>
+      </thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+  </div>
+  <div class="note-footer" data-i18n="tableNote">
+    判定に使用した回帰＝T30優先→T20→T10→EDT。
+    <b>!!</b>: 信頼性警告（Tの相対差が大きい・10s以上）。
+    <b>※</b>: ショートRT不一致警告（全て1.0s以下かつ最大差0.3s以上）。
+  </div>
+</section>
+
+<!-- 4) 減衰曲線 -->
+<section class="card">
+  <div class="card-title" data-i18n="sec4">4 · 減衰曲線（Schroeder積分）</div>
+  <div class="decay-bar">
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="showBand">表示帯域</div>
+      <select id="detailBand"></select>
+    </div>
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="zoomStartL">開始 [s]</div>
+      <input type="number" id="zoomStart" value="0" step="0.05" min="0" style="width:80px">
+    </div>
+    <div class="ctrl-g">
+      <div class="ctrl-lbl" data-i18n="zoomEndL">終了 [s]</div>
+      <input type="number" id="zoomEnd" value="1.5" step="0.05" min="0.1" style="width:80px">
+    </div>
+    <button id="applyZoom" data-i18n="applyZoom">ズーム適用</button>
+  </div>
+  <div class="manual-panel" id="manualPanel">
+    <div class="manual-head">MANUAL T20 REGRESSION</div>
+    <div class="manual-inner">
+      <div class="ctrl-g">
+        <div class="ctrl-lbl" data-i18n="t20Start">開始 [s] (≈−5 dB)</div>
+        <input type="number" id="manualT20Start" step="0.01" style="width:90px" placeholder="0.000">
+      </div>
+      <div class="ctrl-g">
+        <div class="ctrl-lbl" data-i18n="t20End">終了 [s] (≈−25 dB)</div>
+        <input type="number" id="manualT20End" step="0.01" style="width:90px" placeholder="0.500">
+      </div>
+      <button id="btnManualT20Regress" data-i18n="calcT20">T20を計算</button>
+      <span id="manualT20Result" class="manual-res">—</span>
+    </div>
+    <p class="hint" style="margin-top:8px" data-i18n="dragHint">グラフ上をドラッグ（選択）すると開始・終了時間が自動入力されます。</p>
+  </div>
+  <div id="decayPlot" style="width:100%;height:400px;margin-top:8px"></div>
+  <p class="hint" style="margin-top:8px" data-i18n="decayNote">曲線 = Schroeder（相対dB）。着色帯 = 回帰区間。EDT 実線、T10 破線、T20 一点鎖、T30 点線。</p>
+</section>
+
+<!-- 5) 元波形 -->
+<section class="card wave-view">
+  <div class="card-title" data-i18n="sec5">5 · 元信号の波形</div>
+  <canvas id="wave"></canvas>
+  <div class="wave-legend">
+    <span><span class="leg-dot" style="background:var(--wave-peak)"></span><span data-i18n="lgClap">手拍子検出点</span></span>
+    <span><span class="leg-dot" style="background:var(--wave-pre)"></span><span data-i18n="lgBg">事前暗騒音窓</span></span>
+    <span><span class="leg-dot" style="background:var(--wave-post)"></span><span data-i18n="lgPost">直後200ms窓</span></span>
+  </div>
+  <p class="hint" style="margin-top:8px" data-i18n="waveNote">
+    解析に用いた切り出し範囲の元の波形。赤 = 手拍子検出点、青帯 = 事前暗騒音窓、緑帯 = 直後200ms窓。
+  </p>
+</section>
+
+</div>
+</main>
+
+<!-- acoustics-core.js をグローバルに展開 (FilterDesign.html と同パターン) -->
+<script type="module">
+import {
+  designButterworthBandpassSOS_N, sosFilter
+} from "./acoustics-core.js";
+Object.assign(window, { designButterworthBandpassSOS_N, sosFilter });
+// モジュール読み込み完了後にアプリを初期化
+window._acousticsCoreReady = true;
+window.dispatchEvent(new Event('acoustics-ready'));
+</script>
+
+<script>
+/* ============================================================
+   APP  — acoustics-core.js の window.designButterworthBandpassSOS_N
+          と window.sosFilter に依存。モジュール読み込み後に起動。
+   ============================================================ */
+
+function startApp() {
+
+/* ── i18n ── */
+const LANG = {
+  jp:{
+    sec1:"1 · 測定と入力", sec2:"2 · 解析・判定設定", sec3:"3 · 結果（帯域別）",
+    sec4:"4 · 減衰曲線（Schroeder積分）", sec5:"5 · 元信号の波形",
+    recStart:"録音開始", stop:"停止", recLenL:"録音長 [秒]", measCountL:"測定点数",
+    saveThis:"この測定を保存", avg:"平均を計算", fileLabel:"ファイルを読込",
+    savedCount:"保存済み:",
+    hint1:"静かな部屋で、<b>ボタンを押して約1秒後に1回だけ強く手を叩いてください</b>。端末側のNR/AGCは無効化要求を出しますが、OS依存で完全には止まりません。",
+    constraint:"echoCancellation=false · noiseSuppression=false · autoGainControl=false（適用可否は端末次第）",
+    bandL:"帯域種別", analyze:"解析する", saveCsv:"CSV保存",
+    include63:"判定に63 Hzを含める",
+    bgsub:"ノイズ補償（Lundeby 法で積分の終点を決め、残りを指数減衰で補う）",
+    manualChk:"手動回帰区間モード",
+    snrRule:"DR = 帯域ごとの<b>ピーク（10 ms 平均）</b>と<b>暗騒音レベル</b>（Lundeby 法で推定）の差。T30 は DR ≥ 45 dB、T20 は ≥ 35 dB、T10 は ≥ 25 dB のときだけ表示します（ISO 3382-2:2008）。DR ≥ 35 dB → <b>OK</b>。SNR（直後200 ms ÷ 直前0.5 s）は参考値。",
+    overall:"全体判定",
+    fc:"中心周波数 [Hz]", r2rep:"R²", judgeH:"判定",
+    tableNote:"代表値＝減衰レンジが足りる範囲で T30→T20→T10→EDT。<b>!!</b>: 信頼性警告。<b>※</b>: ショートRT不一致警告（全て1.0s以下かつ最大差0.3s以上）。<b>BT</b>: 帯域幅×残響時間 &lt; 16（フィルタの残響で長めに出るおそれ）。",
+    showBand:"表示帯域", zoomStartL:"開始 [s]", zoomEndL:"終了 [s]", applyZoom:"ズーム適用",
+    t20Start:"開始 [s] (≈−5 dB)", t20End:"終了 [s] (≈−25 dB)", calcT20:"T20を計算",
+    dragHint:"グラフ上をドラッグ（選択）すると開始・終了時間が自動入力されます。",
+    decayNote:"曲線 = Schroeder（相対dB）。着色帯 = 回帰区間。EDT 実線、T10 破線、T20 一点鎖、T30 点線。",
+    waveNote:"解析に用いた切り出し範囲の元の波形。赤 = 手拍子検出点、青帯 = 事前暗騒音窓、緑帯 = 直後200ms窓。",
+    lgClap:"手拍子検出点", lgBg:"事前暗騒音窓", lgPost:"直後200ms窓"
+  },
+  en:{
+    sec1:"1 · Recording & Input", sec2:"2 · Analysis Settings", sec3:"3 · Results by Band",
+    sec4:"4 · Decay Curves (Schroeder)", sec5:"5 · Original Waveform",
+    recStart:"Record", stop:"Stop", recLenL:"Duration [s]", measCountL:"Measurements",
+    saveThis:"Save this take", avg:"Average saved", fileLabel:"Load file",
+    savedCount:"Saved:",
+    hint1:"In a quiet room, <b>press the button and clap once strongly about 1 s later</b>. NR/AGC disable is requested but may persist depending on OS.",
+    constraint:"echoCancellation=false · noiseSuppression=false · autoGainControl=false (device-dependent)",
+    bandL:"Band type", analyze:"Analyze", saveCsv:"Save CSV",
+    include63:"Include 63 Hz in judgment",
+    bgsub:"Noise compensation (Lundeby truncation + exponential tail)",
+    manualChk:"Manual regression window mode",
+    snrRule:"DR = band <b>peak (10 ms average)</b> minus <b>noise level</b> (Lundeby). T30 shown only if DR ≥ 45 dB, T20 ≥ 35 dB, T10 ≥ 25 dB (ISO 3382-2:2008). DR ≥ 35 dB → <b>OK</b>. SNR (200 ms after / 0.5 s before) is for reference.",
+    overall:"Overall",
+    fc:"Center freq [Hz]", r2rep:"R²", judgeH:"Judge",
+    tableNote:"Representative: T30 > T20 > T10 > EDT within the available decay range. <b>!!</b>: reliability warning. <b>※</b>: short-RT inconsistency. <b>BT</b>: bandwidth × T < 16 (filter ringing).",
+    showBand:"Display band", zoomStartL:"Start [s]", zoomEndL:"End [s]", applyZoom:"Apply zoom",
+    t20Start:"Start [s] (≈−5 dB)", t20End:"End [s] (≈−25 dB)", calcT20:"Compute T20",
+    dragHint:"Drag-select on the graph to auto-fill start/end.",
+    decayNote:"Curve = Schroeder (relative dB). Shaded = regression windows. EDT solid, T10 dash, T20 dashdot, T30 dot.",
+    waveNote:"Original waveform. Red = clap, Blue = pre-noise window, Green = 200 ms post-clap.",
+    lgClap:"Clap detected", lgBg:"Pre-noise window", lgPost:"200 ms post-clap"
+  }
+};
+let curLang = 'jp';
+function applyLang(lang){
+  curLang = lang;
+  const d = LANG[lang];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    if(d[k] == null) return;
+    if(['hint1','snrRule','tableNote'].includes(k)){ el.innerHTML = d[k]; return; }
+    const tn = [...el.childNodes].find(n => n.nodeType === Node.TEXT_NODE);
+    if(tn) tn.textContent = d[k];
+    else if(!el.children.length) el.textContent = d[k];
+  });
+  document.querySelectorAll('.btn-lang').forEach(b => b.classList.remove('active'));
+  document.querySelector(`#btn${lang.toUpperCase()}`).classList.add('active');
+}
+document.getElementById('btnJP').onclick = () => applyLang('jp');
+document.getElementById('btnEN').onclick = () => applyLang('en');
+
+/* ── state ── */
+let lastBuffer    = null;   // {fs, data: Float32Array}
+let waveView = null;
+const savedTakes = [];
+let inputId = 0, currentSingle = null, displayed = null;
+let activeTake = null;
+
+/* ── helpers ── */
+const db10 = x => 10 * Math.log10(Math.max(1e-24, x));
+const db20 = x => 20 * Math.log10(Math.max(1e-12, Math.abs(x)));
+
+function setState(s, cls=''){
+  const el = document.getElementById('stateEl');
+  el.className = 'pill' + (cls ? ' '+cls : '');
+  el.textContent = s;
+}
+
+/* ── save dots ── */
+function updateDots(){
+  const n = parseInt(document.getElementById('measCount').value) || 1;
+  document.getElementById('targetNum').textContent = n;
+  document.getElementById('savedNum').textContent  = savedTakes.length;
+  const dots = document.getElementById('saveDots');
+  dots.innerHTML = '';
+  for(let i = 0; i < n; i++){
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < savedTakes.length ? ' filled' : '');
+    dots.appendChild(d);
+  }
+  document.getElementById('btnAvg').disabled    = savedTakes.length < 2;
+  document.getElementById('btnCommit').disabled = !currentSingle || displayed !== currentSingle ||
+    currentSingle.inputId !== inputId || savedTakes.length >= n;
+}
+document.getElementById('measCount').onchange = updateDots;
+updateDots();
+
+/* ── mime ── */
+function pickMime(){
+  const cands = ['audio/mp4;codecs=aac','audio/mp4','audio/webm;codecs=opus','audio/webm'];
+  for(const t of cands) if(window.MediaRecorder && MediaRecorder.isTypeSupported?.(t)) return t;
+  return '';
+}
+
+/* ── decode blob → mono Float32 @ 48kHz ── */
+async function decodeToMono(blob){
+  const ac = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
+  try {
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer());
+    return {fs:buf.sampleRate, data:Float32Array.from(buf.getChannelData(0))};
+  } finally { await ac.close(); }
+}
+
+function clearPlots(){
+  waveView = null;
+  document.getElementById('detailBand').innerHTML = '';
+  const plot = document.getElementById('decayPlot');
+  if(plot.data) Plotly.purge(plot);
+  const wave = document.getElementById('wave');
+  wave.getContext('2d').clearRect(0, 0, wave.width, wave.height);
+  document.getElementById('manualPanel').classList.remove('vis');
+  document.getElementById('manualT20Start').value = '';
+  document.getElementById('manualT20End').value = '';
+  document.getElementById('manualT20Result').textContent = '—';
+}
+
+function clearResults(){
+  currentSingle = displayed = null;
+  document.getElementById('resultBody').innerHTML = '';
+  const judge = document.getElementById('overallJudge');
+  judge.textContent = '—'; judge.className = 'overall-val ng';
+  document.getElementById('overallNote').textContent = '';
+  document.getElementById('btnDownloadCsv').disabled = true;
+  clearPlots();
+  updateDots();
+}
+
+function beginInput(){
+  inputId++;
+  lastBuffer = null;
+  clearResults();
+  document.getElementById('btnAnalyze').disabled = true;
+  const player = document.getElementById('player');
+  if(player.hasAttribute('src')){
+    URL.revokeObjectURL(player.src);
+    player.removeAttribute('src'); player.load();
+  }
+  player.style.display = 'none';
+  return inputId;
+}
+
+async function loadInput(blob, id, label){
+  if(id !== inputId) return;
+  setState('decoding…', 'active');
+  try {
+    const buf = await decodeToMono(blob);
+    if(id !== inputId) return;
+    lastBuffer = buf;
+    const player = document.getElementById('player');
+    player.src = URL.createObjectURL(blob);
+    player.style.display = 'block';
+    document.getElementById('btnAnalyze').disabled = false;
+    setState(`${label} · ${buf.fs} Hz · ${(buf.data.length/buf.fs).toFixed(1)} s`);
+  } catch(e){
+    if(id === inputId) setState('Decode error: '+e.message, 'ng');
+  }
+}
+
+/* ── recording ── */
+function releaseTake(take){
+  clearTimeout(take.timer);
+  take.stream?.getTracks().forEach(track => track.stop());
+  take.stream = null;
+  if(activeTake !== take) return;
+  activeTake = null;
+  const btn = document.getElementById('btnRecord');
+  btn.disabled = false; btn.className = 'primary'; btn.textContent = LANG[curLang].recStart;
+  document.getElementById('btnStop').disabled = true;
+}
+
+function stopTake(take){
+  if(!take || take !== activeTake) return;
+  clearTimeout(take.timer);
+  if(take.recorder?.state === 'recording') take.recorder.stop();
+  document.getElementById('btnStop').disabled = true;
+}
+
+async function startRecording(){
+  if(activeTake) return;
+  const sec = Math.max(2, Math.min(30, parseInt(document.getElementById('recSec').value) || 5));
+  const take = {id:beginInput(), stream:null, recorder:null, timer:null};
+  activeTake = take;
+  const recBtn = document.getElementById('btnRecord');
+  recBtn.disabled = true;
+  setState('requesting mic…', 'active');
+  try {
+    take.stream = await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}
+    });
+    if(take.id !== inputId){ releaseTake(take); return; }
+    const mime = pickMime(), chunks = [];
+    const recorder = take.recorder = new MediaRecorder(take.stream, mime ? {mimeType:mime} : undefined);
+    recorder.ondataavailable = e => { if(e.data?.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      releaseTake(take);
+      if(take.id === inputId)
+        return loadInput(new Blob(chunks, {type:mime || chunks[0]?.type || 'audio/mp4'}), take.id, 'recorded');
+    };
+    recorder.onerror = e => {
+      recorder.onstop = null;
+      releaseTake(take);
+      if(take.id === inputId) setState('Mic error: '+(e.error?.message || 'recording failed'), 'ng');
+    };
+    recorder.start();
+    recBtn.className = 'recording'; recBtn.textContent = '● REC';
+    document.getElementById('btnStop').disabled = false;
+    setState('recording…', 'active');
+    take.timer = setTimeout(() => stopTake(take), sec * 1000);
+  } catch(e){
+    releaseTake(take);
+    if(take.id === inputId) setState('Mic error: '+e.message, 'ng');
+  }
+}
+
+document.getElementById('btnRecord').onclick = startRecording;
+document.getElementById('btnStop').onclick = () => stopTake(activeTake);
+
+/* ── file load ── */
+document.getElementById('fileInput').onchange = async e => {
+  const f = e.target.files?.[0]; if(!f) return;
+  const id = beginInput();
+  if(activeTake){
+    const take = activeTake;
+    stopTake(take);
+    releaseTake(take);
+  }
+  await loadInput(f, id, 'loaded');
+};
+
+/* ── DSP (acoustics-core.js 経由) ── */
+function makeBands(kind){
+  if(kind === 'ob') return [63, 125, 250, 500, 1000, 2000, 4000];
+  return [50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000];
+}
+
+function bpf(x, fs, fc, kind){
+  // acoustics-core.js の関数をwindow経由で使用（b = 1: 1/1 oct, 3: 1/3 oct）
+  const N = kind === 'tb' ? 24 : 36;
+  const sos = window.designButterworthBandpassSOS_N(fc, fs, N, kind === 'tb' ? 3 : 1);
+  return window.sosFilter(x, sos);
+}
+/* Bandwidth of the 1/b-octave band (base-ten, IEC 61260-1:2014) for the B·T check. */
+function bandwidth(fc, kind){ const g = Math.pow(10, 0.3 / (2 * (kind === 'tb' ? 3 : 1))); return fc * (g - 1 / g); }
+
+/* ── noise floor and truncation point by Lundeby et al. (Acustica 81, 1995) ── */
+const toDb = v => 10 * Math.log10(Math.max(v, 1e-30));
+function blockEnergy(y, fs, sec){
+  const n = Math.max(1, Math.round(sec * fs)), m = Math.floor(y.length / n);
+  const p = new Float64Array(m), t = new Float64Array(m);
+  for(let k = 0; k < m; k++){ let s = 0; for(let i = k * n; i < (k + 1) * n; i++) s += y[i] * y[i]; p[k] = s / n; t[k] = (k + 0.5) * n / fs; }
+  return {p, t};
+}
+function regress(t, L, i0, i1){
+  const xs = Array.from(t.slice(i0, i1)), ys = L.slice(i0, i1);
+  const r = linreg(xs, ys); return {a: r.a, b: r.b};
+}
+const meanOf = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+function lundeby(y, fs){
+  let {p, t} = blockEnergy(y, fs, 0.01);
+  let m = p.length; if(m < 20) return null;
+  let L = Array.from(p, toDb);
+  const iPeak = L.indexOf(Math.max(...L)), peakDb = L[iPeak];
+  const tail = Math.max(1, Math.floor(m * 0.1));
+  let noise = meanOf(Array.from(p.slice(m - tail))), Ln = toDb(noise);
+  let iEnd = L.findIndex((v, i) => i > iPeak && v <= Ln + 10);
+  if(iEnd < 0 || iEnd - iPeak < 4) return {ok: false, noise, Ln, DR: peakDb - Ln};
+  let {a, b} = regress(t, L, iPeak, iEnd);
+  if(!(a < 0)) return {ok: false, noise, Ln, DR: peakDb - Ln};
+  let tc = (Ln - b) / a;
+  for(let it = 0; it < 6; it++){
+    const blk = Math.min(0.05, Math.max(0.002, (10 / Math.abs(a)) / 5));   // about 5 intervals per 10 dB
+    ({p, t} = blockEnergy(y, fs, blk)); m = p.length; L = Array.from(p, toDb);
+    const minTail = Math.max(2, Math.floor(m * 0.1));
+    let iN = t.findIndex(v => v >= tc + 5 / Math.abs(a));                  // noise from 5 dB below the crosspoint
+    if(iN < 0 || iN > m - minTail) iN = m - minTail;
+    noise = meanOf(Array.from(p.slice(iN))); Ln = toDb(noise);
+    const i0 = L.findIndex(v => v <= Ln + 20), i1 = L.findIndex(v => v <= Ln + 5); // late decay 5–20 dB above noise
+    if(i0 < 0 || i1 < 0 || i1 - i0 < 3) break;
+    const r = regress(t, L, i0, i1); if(!(r.a < 0)) break;
+    const tcNew = (Ln - r.b) / r.a; a = r.a; b = r.b;
+    const done = Math.abs(tcNew - tc) < 0.001; tc = tcNew; if(done) break;
+  }
+  tc = Math.max(0.02, Math.min(tc, y.length / fs));
+  return {ok: true, tc, noise, Ln, slope: a, DR: peakDb - Ln};
+}
+/* Schroeder integral truncated at the crosspoint, plus the energy of an exponential tail (ISO 3382-1:2009, 5.3.3). */
+function schroederTrunc(y, fs, lb){
+  const nc = Math.min(y.length, Math.max(2, Math.round(lb.tc * fs)));
+  const k = -lb.slope * Math.LN10 / 10;                // decay constant of the late slope [1/s]
+  const C = k > 0 ? lb.noise * fs / k : 0;             // tail energy in sum-of-squares units
+  const e = new Float64Array(nc); let acc = C;
+  for(let i = nc - 1; i >= 0; i--){ acc += y[i] * y[i]; e[i] = acc; }
+  const e0 = e[0] + 1e-24, out = new Float32Array(nc);
+  for(let i = 0; i < nc; i++) out[i] = 10 * Math.log10(Math.max(e[i] / e0, 1e-12));
+  return out;
+}
+
+/* detect clap peak */
+function detectClap(x){
+  let maxVal = 0, peakIdx = 0;
+  for(let i = 0; i < x.length; i++){
+    const a = Math.abs(x[i]);
+    if(a > maxVal){ maxVal = a; peakIdx = i; }
+  }
+  return {peakIdx, peakDb: db20(maxVal)};
+}
+
+/* Schroeder integration → relative dB */
+function schroeder(x){
+  const N = x.length, e = new Float64Array(N);
+  for(let i = 0; i < N; i++) e[i] = x[i] * x[i];
+  for(let i = N-2; i >= 0; i--) e[i] += e[i+1];
+  const e0 = e[0] + 1e-24, out = new Float32Array(N);
+  for(let i = 0; i < N; i++) out[i] = 10 * Math.log10(Math.max(e[i]/e0, 1e-12));
+  return out;
+}
+
+/* Schroeder with BG subtraction */
+function schroederNS(x, pbg){
+  const N = x.length, e = new Float64Array(N);
+  let acc = 0;
+  for(let i = N-1; i >= 0; i--){ const p = x[i]*x[i] - pbg; acc += p > 0 ? p : 0; e[i] = acc; }
+  const e0 = e[0] + 1e-24, out = new Float32Array(N);
+  for(let i = 0; i < N; i++) out[i] = 10 * Math.log10(Math.max(e[i]/e0, 1e-12));
+  return out;
+}
+
+/* linear regression */
+function linreg(x, y){
+  const n = x.length; if(n < 4) return {a:NaN, b:NaN, r2:NaN};
+  let sx=0, sy=0, sxy=0, sxx=0;
+  for(let i=0;i<n;i++){sx+=x[i];sy+=y[i];sxy+=x[i]*y[i];sxx+=x[i]*x[i];}
+  const den = n*sxx - sx*sx; if(Math.abs(den) < 1e-12) return {a:NaN, b:NaN, r2:NaN};
+  const a = (n*sxy - sx*sy)/den, b = (sy - a*sx)/n;
+  const ym = sy/n; let ssT=0, ssR=0;
+  for(let i=0;i<n;i++){ssT+=(y[i]-ym)**2; ssR+=(y[i]-(a*x[i]+b))**2;}
+  return {a, b, r2: ssT > 0 ? 1-ssR/ssT : NaN};
+}
+
+function pickSeg(dec, hi, lo){
+  const N = dec.length; let i0=-1, i1=-1;
+  for(let i=0;i<N;i++) if(dec[i] <= hi){ i0=i; break; }
+  if(i0 < 0) return null;
+  for(let i=i0;i<N;i++) if(dec[i] <= lo){ i1=i; break; }
+  return (i1 >= 0 && i1-i0 >= 80) ? [i0, i1] : null;
+}
+
+function fitRT(dec, fs, mode){
+  const W = {EDT:[0,-10], T10:[-5,-15], T20:[-5,-25], T30:[-5,-35]}[mode];
+  const seg = pickSeg(dec, W[0], W[1]);
+  if(!seg) return {T:NaN, a:NaN, b:NaN, r2:NaN, seg:null};
+  const [i0,i1] = seg, n = i1-i0;
+  const xs = new Float64Array(n), ys = new Float64Array(n);
+  for(let k=0;k<n;k++){xs[k]=i0+k; ys[k]=dec[i0+k];}
+  const {a,b,r2} = linreg(xs, ys);
+  if(!isFinite(a) || Math.abs(a) < 1e-15) return {T:NaN, a, b, r2, seg};
+  const T60 = -60/(a*fs);
+  return (T60 > 0 && T60 < 30) ? {T:T60, a, b, r2, seg} : {T:NaN, a, b, r2, seg};
+}
+
+/* Minimum dynamic range (peak to noise) for each evaluation range: bottom of the range
+   at least 10 dB above the noise (ISO 3382-2:2008: T20 needs 35 dB, T30 needs 45 dB). */
+const DR_MIN = {EDT: 20, T10: 25, T20: 35, T30: 45};
+function fitAll(dec, fs, DR){
+  const fits = {};
+  for(const k of ['EDT', 'T10', 'T20', 'T30']){
+    const f = fitRT(dec, fs, k);
+    if(!(DR >= DR_MIN[k])) { f.T = NaN; f.short = true; }
+    fits[k] = f;
+  }
+  let rep = {T: NaN, r2: NaN}, tag = '—';
+  for(const k of ['T30', 'T20', 'T10', 'EDT']) if(isFinite(fits[k].T)){ rep = fits[k]; tag = k; break; }
+  return {fits, rep, tag};
+}
+
+function manualFit(r, fs, t0, t1){
+  if(!r.decay || !isFinite(t0) || !isFinite(t1) || t1 <= t0) return {T:NaN, r2:NaN};
+  const i0 = Math.max(0, Math.round(t0*fs)), i1 = Math.min(r.decay.length, Math.round(t1*fs));
+  const n = i1-i0; if(n < 20) return {T:NaN, r2:NaN};
+  const xs = new Float64Array(n), ys = new Float64Array(n);
+  for(let k=0;k<n;k++){xs[k]=i0+k; ys[k]=r.decay[i0+k];}
+  const {a, b, r2} = linreg(xs, ys);
+  return {T: (isFinite(a) && a < 0 ? -60/(a*fs) : NaN), r2, seg:[i0,i1]};
+}
+
+/* ── ANALYZE ── */
+async function analyze(){
+  if(!lastBuffer){ setState('no audio','ng'); return; }
+  clearResults();
+  const {fs, data:x} = lastBuffer;
+  const clap = detectClap(x);
+  if(clap.peakDb < -40){
+    setState(`手拍子未検出 (peak ${clap.peakDb.toFixed(1)} dBFS)`, 'ng'); return;
+  }
+  setState('解析中…','active');
+  document.getElementById('btnAnalyze').disabled = true;
+
+  const pi = clap.peakIdx;
+  // BG window: [peak-0.80s, peak-0.05s]
+  const preStart = Math.max(0, pi - Math.round(0.80*fs));
+  const preEnd   = Math.max(0, pi - Math.round(0.05*fs));
+  const postN    = Math.round(0.20*fs);
+  // analysis window: 50ms before peak
+  const anaStart = Math.max(0, pi - Math.round(0.05*fs));
+  const xAna = x.slice(anaStart);  // raw slice, no mean subtraction
+
+  const kind    = document.getElementById('bandType').value;
+  const bands   = makeBands(kind);
+  const inc63   = document.getElementById('snrInclude63').checked;
+  const useNS   = document.getElementById('noiseComp').checked;
+
+  const results = [];
+  for(const fc of bands){
+    // SNR: BPF on full signal
+    const yFull = bpf(x, fs, fc, kind);
+    let pbg=0, n_bg=0;
+    for(let i=preStart; i<preEnd; i++){ pbg += yFull[i]*yFull[i]; n_bg++; }
+    pbg /= Math.max(1, n_bg);
+    let psig=0;
+    for(let i=0; i<postN; i++){ const v = yFull[pi+i]||0; psig += v*v; }
+    psig /= Math.max(1, postN);
+    const SNR = db10(psig / Math.max(pbg, 1e-24));
+
+    // Decay: BPF on analysis window; noise floor and truncation point by Lundeby
+    // Start the decay at this band's own peak, so EDT does not include the pre-onset part.
+    const yBand = bpf(xAna, fs, fc, kind);
+    let ipk = 0, vpk = 0;
+    for(let i = 0; i < yBand.length; i++){ const v = Math.abs(yBand[i]); if(v > vpk){ vpk = v; ipk = i; } }
+    const yAna = yBand.subarray(ipk);
+    const lb   = lundeby(yAna, fs);
+    const DR   = lb ? lb.DR : NaN;
+    const dec  = (useNS && lb && lb.ok) ? schroederTrunc(yAna, fs, lb) : schroeder(yAna);
+
+    const {fits, rep, tag} = fitAll(dec, fs, DR);
+    const BT = isFinite(rep.T) ? bandwidth(fc, kind) * rep.T : NaN;
+    results.push({
+      fc, SNR, DR, BT, decay:dec, fits, rep, repTag:tag,
+      EDT:fits.EDT.T, T10:fits.T10.T, T20:fits.T20.T, T30:fits.T30.T,
+      R2: isFinite(rep.r2) ? rep.r2.toFixed(3) : '',
+      judge: (!inc63 && fc===63) ? '—' : (DR >= DR_MIN.T20 ? 'OK' : 'NG'),
+      T20_manual: NaN
+    });
+  }
+  displayed = currentSingle = {inputId, kind, rows:results};
+
+  renderTable();
+  renderOverall();
+  renderDecayInit();
+  waveView = {x, pi, preStart, preEnd, postN, anaStart};
+  drawWave(waveView);
+
+  document.getElementById('manualPanel').classList.toggle('vis', document.getElementById('manualRegress').checked);
+  updateDots();
+  document.getElementById('btnDownloadCsv').disabled = false;
+  document.getElementById('btnAnalyze').disabled = false;
+  setState('解析完了');
+}
+document.getElementById('btnAnalyze').onclick = analyze;
+for(const id of ['bandType', 'noiseComp', 'snrInclude63']){
+  document.getElementById(id).onchange = () => {
+    clearResults();
+    if(lastBuffer) setState(curLang === 'jp' ? '設定変更・再解析してください' : 'Settings changed · analyze again');
+  };
+}
+
+/* ── TABLE ── */
+function inManualMode(){
+  return currentSingle && displayed === currentSingle && document.getElementById('manualRegress').checked;
+}
+
+function displayedRows(){
+  if(!displayed || (displayed.inputId != null && displayed.inputId !== inputId)) return [];
+  if(!inManualMode()) return displayed.rows;
+  return displayed.rows.map(r => ({...r, EDT:NaN, T10:NaN, T20:r.T20_manual, T30:NaN, R2:''}));
+}
+
+function renderTable(){
+  const tbody   = document.getElementById('resultBody'); tbody.innerHTML = '';
+  const manMode = inManualMode();
+  for(const r of displayedRows()){
+    const rts   = [r.T10, r.T20, r.T30].filter(isFinite);
+    const star  = rts.length>=2 && rts.every(t=>t<=1.0) && (Math.max(...rts)-Math.min(...rts))>=0.3;
+    const bang  = (rts.length>=2 && (Math.max(...rts)-Math.min(...rts))>=0.1*Math.min(...rts)) || rts.some(t=>t>=10);
+    function fmtT(v, warn){
+      if(!isFinite(v)) return `<span style="color:var(--dim)">—</span>`;
+      let s = v.toFixed(3);
+      if(warn && !displayed.count && bang) s += `<span class="wm" title="reliability warning">!!</span>`;
+      if(warn && !displayed.count && star) s += `<span class="wm" title="short-RT inconsistency">※</span>`;
+      return s;
+    }
+    const t20 = fmtT(r.T20, !manMode) + (manMode && isFinite(r.T20) ? ' <span style="color:var(--ok);font-size:.62rem">(M)</span>' : '');
+    const jc = r.judge==='OK'?'j-ok':r.judge==='NG'?'j-ng':'j-na';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.fc}</td>
+      <td>${fmtT(r.EDT, false)}</td>
+      <td>${fmtT(r.T10, true)}</td>
+      <td>${t20}</td>
+      <td>${fmtT(r.T30, true)}</td>
+      <td style="color:var(--dim)">${displayed.count ? (curLang === 'jp' ? '自動平均×' : 'auto avg×')+displayed.count : r.R2}</td>
+      <td>${isFinite(r.SNR) ? r.SNR.toFixed(1) : '—'}</td>
+      <td>${isFinite(r.DR) ? r.DR.toFixed(1) : '—'}${isFinite(r.BT) && r.BT < 16 ? `<span class="wm" title="B·T = ${r.BT.toFixed(1)} < 16: filter ringing may lengthen T">BT</span>` : ''}</td>
+      <td class="${jc}">${r.judge}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+document.getElementById('manualRegress').onchange = () => {
+  if(!displayed || displayed !== currentSingle) return;
+  document.getElementById('manualPanel').classList.toggle('vis', document.getElementById('manualRegress').checked);
+  renderTable();
+  Plotly.relayout('decayPlot', {dragmode: inManualMode() ? 'select' : 'zoom'});
+};
+
+/* ── OVERALL ── */
+function renderOverall(){
+  const inc63 = document.getElementById('snrInclude63').checked;
+  const valid  = displayed.rows.filter(r => inc63 || r.fc !== 63);
+  const okN    = valid.filter(r => r.DR >= DR_MIN.T20).length;
+  const ok     = okN >= Math.ceil(valid.length * 0.6);
+  const el     = document.getElementById('overallJudge');
+  el.className = 'overall-val ' + (ok ? 'ok' : 'ng');
+  el.textContent = ok ? 'OK' : 'NG';
+  document.getElementById('overallNote').textContent = `(${okN}/${valid.length} bands DR ≥ ${DR_MIN.T20} dB)`;
+}
+
+/* ── DECAY PLOT ── */
+const fitStyles = {
+  EDT:{token:'muted', dash:'solid'}, T10:{token:'link', dash:'dash'},
+  T20:{token:'success', dash:'dashdot'}, T30:{token:'warning', dash:'dot'}
+};
+
+function decayPlotTemplate(traces){
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue('--ac-' + name).trim();
+  const surface = token('surface'), text = token('text'), grid = token('muted');
+  const axis = {color:text, gridcolor:grid, linecolor:grid, zerolinecolor:grid};
+  return {layout:{
+    paper_bgcolor:surface, plot_bgcolor:surface, font:{family:token('font'), color:text},
+    xaxis:axis, yaxis:axis,
+    colorway:traces.map(trace => token(trace.meta)),
+    shapes:Object.entries(fitStyles).map(([name, style]) => {
+      const color = token(style.token);
+      // Shared color tokens use #rrggbb. Keep interval edges opaque and tint only the fill.
+      const rgb = [1,3,5].map(i => parseInt(color.slice(i,i+2),16));
+      return {name, visible:false, layer:'below', fillcolor:`rgba(${rgb},0.10)`,
+        line:{color, width:1, dash:style.dash}};
+    })
+  }};
+}
+
+function renderDecayInit(){
+  const fs = lastBuffer?.fs || 48000;
+  const detailBand = document.getElementById('detailBand');
+  detailBand.innerHTML = '';
+  for(const r of currentSingle.rows){
+    const o = document.createElement('option');
+    o.value = String(r.fc); o.textContent = r.fc + ' Hz';
+    detailBand.appendChild(o);
+  }
+  const first = currentSingle.rows[0];
+  if(first){
+    detailBand.value = String(first.fc);
+    document.getElementById('zoomEnd').value = (first.decay.length/fs * 0.75).toFixed(2);
+  }
+  const render = () => renderDecay(fs);
+  detailBand.onchange = render;
+  document.getElementById('applyZoom').onclick = render;
+  render();
+}
+
+function renderDecay(fs){
+  if(!currentSingle || displayed !== currentSingle) return;
+  const fc = parseFloat(document.getElementById('detailBand').value);
+  const r  = currentSingle.rows.find(v => v.fc === fc) || currentSingle.rows[0];
+  if(!r) return;
+  const N = r.decay.length;
+  const t = Array.from({length:N}, (_,i) => i/fs);
+  const y = Array.from(r.decay);
+  const z0 = parseFloat(document.getElementById('zoomStart').value) || 0;
+  const z1 = parseFloat(document.getElementById('zoomEnd').value)   || (N/fs);
+  const shapes=[], traces=[{
+    name:'Schroeder', x:t, y:y, mode:'lines', meta:'text', line:{width:1.5}
+  }];
+  for(const key of ['EDT','T10','T20','T30']){
+    const f = r.fits[key]; if(!f?.seg) continue;
+    const [i0,i1] = f.seg, x0=t[i0], x1=t[Math.max(i1-1,i0)];
+    shapes.push({type:'rect',xref:'x',yref:'paper',x0,x1,y0:0,y1:1,templateitemname:key,visible:true});
+    if(isFinite(f.a)){
+      traces.push({
+        name:`${key}${isFinite(r[key])?' '+r[key].toFixed(2)+'s':''}`,
+        x:[x0,x1], y:[f.a*i0+f.b, f.a*(i1-1)+f.b], mode:'lines',
+        meta:fitStyles[key].token, line:{dash:fitStyles[key].dash, width:2}
+      });
+    }
+  }
+  const layout = {
+    template:decayPlotTemplate(traces), font:{size:11},
+    margin:{l:54,r:16,t:10,b:44},
+    xaxis:{title:'Time [s]', range:[z0,z1]},
+    yaxis:{title:'Level [dB]', range:[-80,3]},
+    legend:{bgcolor:'rgba(0,0,0,0)', font:{size:10}},
+    dragmode: document.getElementById('manualRegress').checked ? 'select' : 'zoom',
+    shapes, showlegend:true
+  };
+  Plotly.react('decayPlot', traces, layout, {responsive:true, displaylogo:false});
+  const gd = document.getElementById('decayPlot');
+  gd.removeAllListeners?.('plotly_selected');
+  gd.on('plotly_selected', ev => {
+    if(!inManualMode() || !ev?.range?.x) return;
+    document.getElementById('manualT20Start').value = Math.max(0, ev.range.x[0]).toFixed(3);
+    document.getElementById('manualT20End').value   = Math.max(0, ev.range.x[1]).toFixed(3);
+  });
+}
+
+/* ── MANUAL T20 ── */
+document.getElementById('btnManualT20Regress').onclick = () => {
+  if(!inManualMode()) return;
+  const fc = parseFloat(document.getElementById('detailBand').value);
+  const r  = currentSingle.rows.find(v => v.fc === fc);
+  if(!r){ document.getElementById('manualT20Result').textContent = '—'; return; }
+  const t0 = parseFloat(document.getElementById('manualT20Start').value);
+  const t1 = parseFloat(document.getElementById('manualT20End').value);
+  const {T, r2} = manualFit(r, lastBuffer.fs, t0, t1);
+  if(isFinite(T)){
+    r.T20_manual = T;
+    document.getElementById('manualT20Result').textContent = `T20 = ${T.toFixed(3)} s  (R²=${isFinite(r2)?r2.toFixed(3):'—'})`;
+  } else {
+    r.T20_manual = NaN;
+    document.getElementById('manualT20Result').textContent = '—';
+  }
+  renderTable();
+};
+
+/* ── WAVEFORM ── */
+window.addEventListener('ac-theme-change', () => {
+  if(waveView) drawWave(waveView);
+  const plot = document.getElementById('decayPlot');
+  if(plot.data) Plotly.relayout(plot, {template:decayPlotTemplate(plot.data)});
+});
+
+function drawWave({x, pi, preStart, preEnd, postN, anaStart}){
+  const cv = document.getElementById('wave');
+  const W = cv.width = cv.clientWidth || cv.offsetWidth || 800, H = cv.height = 130;
+  const ctx = cv.getContext('2d');
+  const css = getComputedStyle(cv);
+  const color = name => css.getPropertyValue(name).trim();
+  ctx.fillStyle = color('--ac-surface'); ctx.fillRect(0,0,W,H);
+  const span = x.length - anaStart;
+  const pxOf = idx => Math.round((idx - anaStart) / span * W);
+  // BG zone
+  ctx.fillStyle = color('--wave-pre');
+  ctx.fillRect(pxOf(preStart), 0, pxOf(preEnd)-pxOf(preStart), H);
+  // post zone
+  ctx.fillStyle = color('--wave-post');
+  ctx.fillRect(pxOf(pi), 0, pxOf(pi+postN)-pxOf(pi), H);
+  // waveform
+  ctx.strokeStyle = color('--ac-text'); ctx.lineWidth = 1; ctx.beginPath();
+  for(let p=0; p<W; p++){
+    const si = anaStart + Math.round(p*span/W);
+    const v  = x[Math.max(0, Math.min(x.length-1, si))];
+    const py = H*(0.5 - 0.45*v);
+    p === 0 ? ctx.moveTo(p,py) : ctx.lineTo(p,py);
+  }
+  ctx.stroke();
+  // peak line
+  const ppx = pxOf(pi);
+  ctx.strokeStyle = color('--wave-peak'); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ppx,0); ctx.lineTo(ppx,H); ctx.stroke();
+}
+
+/* ── COMMIT / AVERAGE ── */
+document.getElementById('btnCommit').onclick = () => {
+  const n = parseInt(document.getElementById('measCount').value) || 1;
+  if(!currentSingle || displayed !== currentSingle || currentSingle.inputId !== inputId || savedTakes.length >= n) return;
+  const {kind, rows} = currentSingle;
+  const rowsByHz = new Map(rows.map(r => [r.fc, r]));
+  const first = savedTakes[0];
+  if(first && (kind !== first.kind || rowsByHz.size !== first.rowsByHz.size ||
+      [...first.rowsByHz.keys()].some(fc => !rowsByHz.has(fc)))){
+    setState(curLang === 'jp' ? '保存済みの測定と帯域が異なります' : 'Band settings differ from saved takes', 'ng');
+    return;
+  }
+  savedTakes.push({kind, rowsByHz});
+  updateDots(); setState(`${savedTakes.length}点保存済み`);
+};
+document.getElementById('btnAvg').onclick = () => {
+  if(savedTakes.length < 2) return;
+  const inc63 = document.getElementById('snrInclude63').checked;
+  const rows = [];
+  for(const fc of savedTakes[0].rowsByHz.keys()){
+    const group = savedTakes.map(take => take.rowsByHz.get(fc));
+    const row = {fc, R2:'', BT:NaN};
+    for(const key of ['EDT','T10','T20','T30','SNR','DR']){
+      const values = group.map(r => r[key]).filter(Number.isFinite);
+      row[key] = values.length ? meanOf(values) : NaN;
+    }
+    row.judge = !inc63 && fc === 63 ? '—' : (row.DR >= DR_MIN.T20 ? 'OK' : 'NG');
+    rows.push(row);
+  }
+  displayed = {rows, count:savedTakes.length};
+  clearPlots();
+  renderTable();
+  renderOverall();
+  updateDots();
+  document.getElementById('btnDownloadCsv').disabled = false;
+  setState(curLang === 'jp' ? `${displayed.count}点平均（自動回帰値）` : `Average of ${displayed.count} takes (automatic fits)`);
+};
+
+/* ── CSV ── */
+document.getElementById('btnDownloadCsv').onclick = () => {
+  const rows = displayedRows();
+  if(!rows.length) return;
+  const h = ['fc_Hz','EDT_s','T10_s','T20_s','T30_s','R2','SNR_dB','DR_dB','BT','Judge'];
+  const lines = [h.join(',')];
+  for(const r of rows){
+    lines.push([
+      r.fc, isFinite(r.EDT)?r.EDT.toFixed(3):'',
+      isFinite(r.T10)?r.T10.toFixed(3):'',
+      isFinite(r.T20)?r.T20.toFixed(3):'',
+      isFinite(r.T30)?r.T30.toFixed(3):'',
+      r.R2, isFinite(r.SNR)?r.SNR.toFixed(1):'', isFinite(r.DR)?r.DR.toFixed(1):'', isFinite(r.BT)?r.BT.toFixed(1):'', r.judge
+    ].join(','));
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], {type:'text/csv'}));
+  a.download = `RT_${displayed.count ? 'avg'+displayed.count : 'single'}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+};
+
+/* ── init ── */
+applyLang('jp');
+
+} // end startApp()
+
+/* acoustics-core.js のモジュールロード完了を待ってから起動 */
+if(window._acousticsCoreReady){
+  startApp();
+} else {
+  window.addEventListener('acoustics-ready', startApp, {once:true});
+}
+</script>
+</body>
+</html>
