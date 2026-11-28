@@ -1,0 +1,585 @@
+<!doctype html>
+<!-- サンプル（コンセプト）版です。実務の設計・評価には使用しないでください。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>室モード計算機｜直方体室の固有周波数</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0c1317; --panel: #141e23; --deep: #0e181d; --line: #304047;
+  --text: #eef4f4; --dim: #abc0c3; --a: #67dfc3; --t: #86acfb; --o: #f1b779;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: Inter, system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+  color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 1rem; line-height: 1.6; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(1.85rem, 4vw, 2.55rem); letter-spacing: .02em; line-height: 1.3; }
+h2 { font-size: 1.2rem; letter-spacing: .025em; line-height: 1.45; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, input:focus-visible, canvas:focus-visible, [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--a); outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+.wrap { width: min(1260px, calc(100% - clamp(2rem, 7.4vw, 7rem))); margin-inline: auto; }
+.top { background: #111b20; border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 58px; }
+.brand { display: inline-flex; align-items: center; gap: .75rem; font-size: .94rem; font-weight: 650; letter-spacing: .07em; }
+.wave { display: inline-flex; height: 24px; align-items: center; gap: 3px; }
+.wave i { width: 3px; border-radius: 2px; background: var(--a); height: 7px; }
+.wave i:nth-child(2) { height: 15px; } .wave i:nth-child(3) { height: 23px; } .wave i:nth-child(4) { height: 12px; }
+.quiet { background: transparent; border: 0; padding: .5rem .1rem; color: var(--dim); font-size: .88rem; }
+.quiet:hover { color: var(--text); text-decoration: underline; }
+.intro { padding: clamp(1.5rem, 4vw, 3rem) 0 1.6rem; }
+.intro p { color: var(--dim); margin-top: .45rem; }
+.layout { display: grid; grid-template-columns: minmax(250px, 292px) minmax(0, 1fr); gap: 1.25rem; align-items: start; padding-bottom: 3rem; }
+.card { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.side { padding: 1.2rem; }
+.sketch { width: 100%; height: 124px; display: block; }
+.diagram {
+  margin: .95rem 0 1.1rem; border: 1px solid #2c4046; border-radius: 7px;
+  background-color: var(--deep);
+  background-image: linear-gradient(#6aa8990d 1px, transparent 1px), linear-gradient(90deg, #6aa8990d 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+legend { padding: 0; margin-bottom: .55rem; font-weight: 650; font-size: .92rem; }
+fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .48rem; }
+.control { display: flex; flex-direction: column; gap: .32rem; font-size: .9rem; }
+.control + .control { margin-top: .8rem; }
+.dims .control { margin: 0; }
+.dim-label { font-family: var(--mono); font-size: .88rem; color: var(--dim); }
+.input-unit { display: flex; align-items: center; gap: .15rem; padding: 0 .64rem; background: #0c151a; border: 1px solid #45565d; border-radius: 6px; }
+.input-unit:focus-within { border-color: var(--a); box-shadow: 0 0 0 1px var(--a); }
+.input-unit input { min-width: 0; width: 100%; height: 41px; padding: 0; border: 0; outline: 0; background: transparent; font: 1rem var(--mono); appearance: textfield; }
+.input-unit input:focus-visible { outline: 0; }
+.input-unit input::-webkit-inner-spin-button, .input-unit input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.unit { font: .8rem var(--mono); color: var(--dim); white-space: nowrap; }
+.control small { color: var(--dim); font-size: .78rem; }
+.rules { margin-top: 1.1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.primary { background: var(--a); color: #0a2420; border: 1px solid transparent; border-radius: 7px; padding: .6rem 1.45rem; min-height: 44px; font-weight: 750; }
+.primary:hover { background: #8bead3; }
+#compute { width: 100%; margin-top: 1.1rem; }
+.error { color: #ffc7ac; font-size: .9rem; margin-top: .7rem; }
+.results { min-width: 0; display: grid; gap: 1.25rem; }
+.chart-card, .list-card { overflow: hidden; }
+.chart-head { padding: 1.25rem 1.4rem 0; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.minor { color: var(--dim); font-size: .85rem; }
+.metrics { margin: 1.15rem 1.4rem .9rem; display: grid; grid-template-columns: 1.2fr repeat(3, 1fr); gap: .6rem; }
+.metric { padding-left: .9rem; border-left: 1px solid var(--line); min-width: 0; }
+.metric:first-child { padding: 0; border: 0; }
+.metric dt { font-size: .85rem; color: var(--dim); }
+.metric dd { margin-top: .2rem; font: 600 clamp(1.45rem, 3vw, 2.1rem)/1.15 var(--mono); letter-spacing: -.04em; }
+.swatch { width: .58rem; height: .58rem; border-radius: 2px; display: inline-block; vertical-align: .03em; margin-right: .35rem; background: var(--color); }
+.axial { --color: var(--a); } .tangential { --color: var(--t); } .oblique { --color: var(--o); }
+.plot { margin: 0 1.4rem; position: relative; background: var(--deep); border: 1px solid #2a3b42; border-radius: 8px; }
+#distribution { width: 100%; height: clamp(235px, 28vw, 300px); display: block; border-radius: inherit; touch-action: pan-y; }
+.empty-chart { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--dim); font-size: .9rem; pointer-events: none; padding: .6rem; }
+.readout { margin: .55rem 1.4rem .95rem; min-height: 1.45rem; color: var(--dim); font-size: .83rem; font-variant-numeric: tabular-nums; }
+.acoustic { background: #111b20; border-top: 1px solid var(--line); padding: .8rem 1.4rem; display: flex; flex-wrap: wrap; gap: .45rem 1.75rem; }
+.acoustic div { display: flex; align-items: baseline; gap: .55rem; }
+.acoustic dt { font-size: .85rem; color: var(--dim); } .acoustic dd { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.list-head, .pages { padding: 1.05rem 1.4rem; display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.table-wrap { max-height: 25rem; overflow: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem .75rem; border-bottom: 1px solid #29393f; white-space: nowrap; }
+th:first-child, td:first-child { padding-left: 1.4rem; }
+th:last-child, td:last-child { padding-right: 1.4rem; }
+th { background: #1c292f; font-size: .85rem; color: #ccdadc; font-weight: 600; position: sticky; top: 0; }
+td { font-size: .9rem; }
+td:not(:last-child) { font-family: var(--mono); }
+th:nth-child(4), td:nth-child(4) { text-align: right; }
+th:last-child, td:last-child { padding-left: clamp(.6rem, 4vw, 3.5rem); }
+tbody tr:hover td { background: #19272c; }
+.type { color: var(--color); }
+.table-empty { padding: 1rem 1.4rem; color: var(--dim); font-size: .9rem; }
+.pages { padding-block: .7rem; font-size: .85rem; color: var(--dim); }
+.paging-buttons { display: flex; gap: .45rem; }
+.secondary { background: #18252b; border: 1px solid #41545c; border-radius: 5px; color: var(--text); padding: .25rem .75rem; min-height: 36px; font-size: .85rem; }
+.secondary:hover:enabled { border-color: var(--a); }
+dialog { width: min(440px, calc(100% - 2rem)); padding: 0; border: 1px solid #49605f; border-radius: 15px; background: #172328; color: var(--text); box-shadow: 0 22px 85px #0008; }
+dialog::backdrop { background: rgb(4 10 14 / .76); }
+.gate-visual {
+  height: 112px; display: grid; place-items: center; border-bottom: 1px solid #32474c;
+  background-color: #132328;
+  background-image: radial-gradient(ellipse at 50% 95%, #3059516e, transparent 65%),
+    linear-gradient(#86c8b710 1px, transparent 1px), linear-gradient(90deg, #86c8b710 1px, transparent 1px);
+  background-size: auto, 20px 20px, 20px 20px;
+}
+.gate-visual .sketch { max-width: 290px; height: 108px; }
+.gate-body { padding: 1.35rem 1.6rem 1.5rem; }
+.gate-body h2 { font-size: 1.3rem; }
+.gate-body p { margin: .55rem 0 1.2rem; color: #d4dfe0; text-wrap: pretty; }
+.gate-body button { width: 100%; }
+.no-js { margin: 1rem; color: #ffc7ac; }
+@media (max-width: 850px) {
+  .wrap { width: calc(100% - 2rem); }
+  .layout { grid-template-columns: 232px minmax(0, 1fr); gap: .8rem; }
+  .side { padding: 1rem; }
+  .metric { padding-left: .5rem; }
+  .metrics, .plot { margin-inline: 1rem; } .chart-head, .acoustic, .list-head { padding-inline: 1rem; }
+}
+@media (max-width: 700px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .intro { padding: 1.45rem 0 1.1rem; } .intro p { font-size: .92rem; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; gap: .7rem; }
+  .diagram { margin: 0; } .diagram .sketch { height: 54px; }
+  form { grid-column: 1/-1; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .8rem; padding-top: .7rem; }
+  .rules .control { margin: 0; }
+  .rules .control:last-child { grid-column: 1/-1; }
+  .chart-head { padding-top: 1rem; } .metric dt { font-size: .78rem; }
+  .metrics { gap: .25rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .readout { margin-inline: 1rem; } .acoustic { column-gap: 1rem; }
+  .pages { padding-inline: .75rem; }
+  th, td { padding-inline: .35rem; } th:first-child, td:first-child { padding-left: .75rem; }
+  th:last-child, td:last-child { padding-inline: .6rem; }
+}
+@media (max-width: 370px) {
+  .wrap { width: calc(100% - 1rem); } .metric { padding-left: .3rem; }
+  .plot, .metrics { margin-inline: .55rem; } .metric dt .swatch { margin-right: .15rem; }
+}
+</style>
+</head>
+<body>
+<dialog id="gate" aria-labelledby="gate-title" aria-describedby="gate-text">
+  <div class="gate-visual" aria-hidden="true"><canvas class="sketch"></canvas></div>
+  <div class="gate-body">
+    <h2 id="gate-title">ご利用の前に</h2>
+    <p id="gate-text">この室モード計算機はサンプル（コンセプト）版です。実務の設計・評価には使用しないでください。</p>
+    <button type="button" id="accept" class="primary" autofocus>OK</button>
+  </div>
+</dialog>
+<noscript><p class="no-js">この計算機はサンプル（コンセプト）版です。実務の設計・評価には使用しないでください。利用には JavaScript が必要です。</p></noscript>
+<header class="top"><div class="wrap">
+  <span class="brand"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>建築音響ツール</span>
+  <button type="button" class="quiet" id="notice" disabled>利用上の注意</button>
+</div></header>
+<main id="workspace" class="wrap" inert>
+  <div class="intro"><h1 id="app-title" tabindex="-1">室モード計算機</h1>
+    <p>剛壁の直方体室に生じる固有周波数を求め、周波数帯ごとのモード数を表示します。</p>
+  </div>
+  <div class="layout">
+    <section class="card side" aria-labelledby="condition-title">
+      <h2 id="condition-title">室の条件</h2>
+      <div class="diagram"><canvas class="sketch" role="img" aria-label="直方体室の寸法。床面の二方向が Lx と Ly、高さが Lz。"></canvas></div>
+      <form id="room-form" novalidate>
+        <fieldset><legend>室寸法</legend><div class="dims">
+          <label class="control"><span class="dim-label">Lx</span><span class="input-unit"><input id="lx" type="number" step="any" required value="5"><span class="unit">m</span></span></label>
+          <label class="control"><span class="dim-label">Ly</span><span class="input-unit"><input id="ly" type="number" step="any" required value="4"><span class="unit">m</span></span></label>
+          <label class="control"><span class="dim-label">Lz</span><span class="input-unit"><input id="lz" type="number" step="any" required value="3"><span class="unit">m</span></span></label>
+        </div></fieldset>
+        <div class="rules">
+          <label class="control"><span>音速 c</span><span class="input-unit"><input id="c" type="number" step="any" required value="343"><span class="unit">m/s</span></span></label>
+          <label class="control"><span>上限周波数</span><span class="input-unit"><input id="fmax" type="number" step="any" required value="300"><span class="unit">Hz</span></span></label>
+          <label class="control"><span>残響時間 T60 <small>（任意）</small></span><span class="input-unit"><input id="t60" type="number" step="any" placeholder="未入力"><span class="unit">s</span></span></label>
+        </div>
+        <button id="compute" class="primary" type="submit" disabled>計算する</button>
+        <p id="error" class="error" role="alert" hidden></p>
+      </form>
+    </section>
+    <div class="results">
+      <section class="card chart-card" aria-labelledby="chart-title">
+        <div class="chart-head"><h2 id="chart-title">固有周波数の分布</h2><span class="minor" id="bin-width"></span></div>
+        <dl class="metrics">
+          <div class="metric"><dt>総モード数</dt><dd id="total" aria-live="polite">—</dd></div>
+          <div class="metric axial"><dt><i class="swatch"></i>軸波</dt><dd id="axial">—</dd></div>
+          <div class="metric tangential"><dt><i class="swatch"></i>接線波</dt><dd id="tangential">—</dd></div>
+          <div class="metric oblique"><dt><i class="swatch"></i>斜入射波</dt><dd id="oblique">—</dd></div>
+        </dl>
+        <div class="plot">
+          <canvas id="distribution" tabindex="0" role="img" aria-label="周波数帯ごとのモード数を示す積み上げヒストグラム" aria-describedby="readout"></canvas>
+          <p class="empty-chart" id="empty-chart">OKを押すと分布を表示します。</p>
+        </div>
+        <p class="readout" id="readout" aria-live="polite"></p>
+        <dl class="acoustic">
+          <div><dt>室容積</dt><dd id="volume">—</dd></div>
+          <div><dt>Schroeder 周波数</dt><dd id="schroeder">—</dd></div>
+        </dl>
+      </section>
+      <section class="card list-card" aria-labelledby="table-title">
+        <div class="list-head"><h2 id="table-title">モード一覧</h2><span class="minor">周波数の低い順</span></div>
+        <div class="table-wrap" id="table-wrap">
+          <table aria-label="各モードの次数、固有周波数、種別">
+            <thead><tr><th scope="col">p</th><th scope="col">q</th><th scope="col">r</th><th scope="col">周波数 (Hz)</th><th scope="col">種別</th></tr></thead>
+            <tbody id="mode-rows"></tbody>
+          </table>
+        </div>
+        <p class="table-empty" id="table-empty">計算結果がここに表示されます。</p>
+        <div class="pages" id="pages" hidden><span id="page-info" aria-live="polite"></span>
+          <div class="paging-buttons"><button class="secondary" id="page-back" type="button">前へ</button><button class="secondary" id="page-forward" type="button">次へ</button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script id="room-mode-engine">
+function calculateRoomModes({lx, ly, lz, c, fmax, t60 = null}) {
+  for (const [label, value] of [
+    ['Lx', lx], ['Ly', ly], ['Lz', lz], ['音速', c], ['上限周波数', fmax]
+  ]) {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError(label + 'には 0 より大きい数値を入力してください。');
+    }
+  }
+  const hasT60 = t60 !== null && t60 !== '';
+  if (hasT60 && (!Number.isFinite(t60) || t60 <= 0)) {
+    throw new RangeError('残響時間には 0 より大きい数値を入力してください。');
+  }
+
+  const volume = lx * ly * lz;
+  const schroeder = hasT60 ? 2000 * (Math.sqrt(t60) / Math.sqrt(volume)) : null;
+  const halfSpeed = c / 2;
+  const fundamentals = [lx, ly, lz].map(length => halfSpeed / length);
+  if (!Number.isFinite(volume) || volume <= 0 ||
+      (hasT60 && (!Number.isFinite(schroeder) || schroeder <= 0)) ||
+      fundamentals.some(f => !Number.isFinite(f) || f <= 0)) {
+    throw new RangeError('計算できる数値範囲を超えました。入力値を確認してください。');
+  }
+
+  // Round outwards so that a rounded division cannot lose an endpoint.
+  const [pMax, qMax, rMax] = fundamentals.map(f => Math.ceil(fmax / f));
+  if ((pMax + 1) * (qMax + 1) * (rMax + 1) > 250000) {
+    throw new RangeError('探索する次数の組合せが 250,000 通りを超えます。上限周波数を下げてください。');
+  }
+  const axisFrequencies = (maxOrder, length, fundamental) =>
+    Array.from({length: maxOrder + 1}, (_, order) => {
+      const product = order * halfSpeed;
+      return Number.isFinite(product) ? product / length : order * fundamental;
+    });
+  const x = axisFrequencies(pMax, lx, fundamentals[0]);
+  const y = axisFrequencies(qMax, ly, fundamentals[1]);
+  const z = axisFrequencies(rMax, lz, fundamentals[2]);
+  const typeByZeroCount = ['oblique', 'tangential', 'axial'];
+  const counts = {axial: 0, tangential: 0, oblique: 0};
+  const modes = [];
+  for (let p = 0; p <= pMax; p++) {
+    for (let q = 0; q <= qMax; q++) {
+      const xySquared = x[p] * x[p] + y[q] * y[q];
+      for (let r = 0; r <= rMax; r++) {
+        if (p === 0 && q === 0 && r === 0) continue;
+        const squared = xySquared + z[r] * z[r];
+        // Direct squares preserve integer-valued sums. Scale only at numeric extremes.
+        const freq_hz = Number.isFinite(squared) && squared >= 2.2250738585072014e-308
+          ? Math.sqrt(squared) : Math.hypot(x[p], y[q], z[r]);
+        if (freq_hz > fmax) break;
+        const zeroCount = Number(p === 0) + Number(q === 0) + Number(r === 0);
+        const type = typeByZeroCount[zeroCount];
+        counts[type]++;
+        modes.push({p, q, r, freq_hz, type});
+      }
+    }
+  }
+  modes.sort((a, b) => a.freq_hz - b.freq_hz || a.p - b.p || a.q - b.q || a.r - b.r);
+  return {modes, counts, volume, schroeder};
+}
+
+function binRoomModes(modes, fmax, binWidth) {
+  if (!Number.isFinite(fmax) || fmax <= 0 || !Number.isFinite(binWidth) || binWidth <= 0) {
+    throw new RangeError('上限周波数と区間幅には 0 より大きい数値を指定してください。');
+  }
+  const count = Math.max(1, Math.ceil(fmax / binWidth));
+  if (count > 4096) throw new RangeError('区間数が 4,096 を超えます。区間幅を広げてください。');
+  const bins = Array.from({length: count}, () => ({axial: 0, tangential: 0, oblique: 0}));
+  for (const mode of modes) {
+    // Interior bins are half open. The final bin includes fmax.
+    const index = Math.min(count - 1, Math.floor(mode.freq_hz / binWidth));
+    bins[index][mode.type]++;
+  }
+  return bins;
+}
+</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const gate = $('gate');
+  const form = $('room-form');
+  const canvas = $('distribution');
+  const keys = ['axial', 'tangential', 'oblique'];
+  const names = {axial: '軸波', tangential: '接線波', oblique: '斜入射波'};
+  const style = getComputedStyle(document.documentElement);
+  const colors = ['--a', '--t', '--o'].map(name => style.getPropertyValue(name).trim());
+  const pageSize = 50;
+  let accepted = false;
+  let result = null;
+  let page = 0;
+  let selected = -1;
+  let plotArea = null;
+  const hint = '棒を選ぶと区間の内訳を表示します。左右の矢印キーでも選べます。';
+
+  function numberText(value, digits = 2) {
+    if (value !== 0 && (Math.abs(value) < Math.pow(10, -digits) || Math.abs(value) >= 1e8)) {
+      return value.toExponential(digits);
+    }
+    return value.toLocaleString('ja-JP', {maximumFractionDigits: digits});
+  }
+
+  // Keep canvas coordinates in CSS pixels, including on high-density displays.
+  function surface(element) {
+    const {width, height} = element.getBoundingClientRect();
+    if (!width || !height) return null;
+    const scale = window.devicePixelRatio || 1;
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    if (element.width !== w) element.width = w;
+    if (element.height !== h) element.height = h;
+    const ctx = element.getContext('2d');
+    ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    return {ctx, width, height};
+  }
+
+  function drawRoom(element) {
+    const layer = surface(element);
+    if (!layer) return;
+    const {ctx, width, height} = layer;
+    const s = Math.min(width / 201, height / 115);
+    ctx.save();
+    ctx.translate(width / 2 - 71 * s, height / 2 + 26 * s);
+    ctx.scale(s, s);
+    const project = ([x, y, z]) => [95*x + 46*y, 17*x - 27*y - 52*z];
+    function path(points, fill, stroke) {
+      ctx.beginPath();
+      points.map(project).forEach(([x,y], index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+      if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+    ctx.lineWidth = 1.1;
+    path([[0,0,0],[1,0,0],[1,1,0],[0,1,0]], '#244339');
+    for (let i = 1; i < 5; i++) {
+      path([[i/5,0,0],[i/5,1,0]], null, '#35574e');
+      path([[0,i/5,0],[1,i/5,0]], null, '#35574e');
+    }
+    ctx.setLineDash([3,3]);
+    path([[0,0,0],[0,1,0],[1,1,0]], null, '#629989');
+    path([[0,1,0],[0,1,1]], null, '#629989');
+    ctx.setLineDash([]);
+    path([[0,0,0],[0,0,1],[1,0,1],[1,0,0]], '#3d8e7e23', '#76c7b4');
+    path([[1,0,0],[1,0,1],[1,1,1],[1,1,0]], '#64b0aa18', '#76c7b4');
+    path([[0,0,1],[1,0,1],[1,1,1],[0,1,1]], '#5d9c9e20', '#94d4c3');
+    ctx.font = '12px ui-monospace, monospace';
+    ctx.fillStyle = '#b1ddce'; ctx.fillText('Lx', 40, 26);
+    ctx.fillText('Ly', 123, 13); ctx.fillText('Lz', -21, -21);
+    ctx.restore();
+  }
+
+  // Above 60 bins, increase the width to the next readable 1, 2 or 5 multiple.
+  function niceStep(minimum) {
+    if (minimum <= 0) return 1;
+    const scale = 10 ** Math.floor(Math.log10(minimum));
+    if (!scale) return minimum;
+    const unit = minimum / scale;
+    return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * scale;
+  }
+
+  function drawChart() {
+    const layer = surface(canvas);
+    plotArea = null;
+    if (!layer || !result) return;
+    const {ctx, width, height} = layer;
+    const {bins, fmax, binWidth} = result;
+    const left = 42, right = width - 18, top = 35, bottom = height - 53;
+    if (right <= left || bottom <= top) return;
+    plotArea = {left, right};
+    const x = hz => left + (right - left) * (hz / fmax);
+    const peak = Math.max(1, ...bins.map(b => b.axial + b.tangential + b.oblique));
+    const yStep = Math.max(1, niceStep(peak / 4));
+    const yMax = Math.ceil(peak / yStep) * yStep;
+    const y = count => bottom - count / yMax * (bottom - top);
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillStyle = '#b8c9cb';
+    ctx.fillText('モード数（件）', 12, 20);
+    ctx.textAlign = 'right';
+    for (let n = 0; n <= yMax; n += yStep) {
+      const py = y(n);
+      ctx.strokeStyle = n === 0 ? '#53676d' : '#2a3b41';
+      ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
+      ctx.fillText(String(n), left - 7, py + 4);
+    }
+    bins.forEach((bin, i) => {
+      const start = x(i * binWidth);
+      const end = x(Math.min((i + 1) * binWidth, fmax));
+      const gap = Math.min(3, (end - start) * .18);
+      if (i === selected) {
+        ctx.fillStyle = '#b5d6cb24';
+        ctx.fillRect(start, top, end - start, bottom - top);
+      }
+      let total = 0;
+      keys.forEach((key, k) => {
+        const previous = total;
+        total += bin[key];
+        ctx.fillStyle = colors[k];
+        ctx.fillRect(start + gap / 2, y(total), end - start - gap, y(previous) - y(total));
+      });
+    });
+    ctx.fillStyle = '#b8c9cb';
+    ctx.textAlign = 'center';
+    const tick = niceStep(fmax / Math.max(2, Math.floor((right - left) / 75)));
+    // Leave room for the exact endpoint, including partial final bins.
+    for (let i = 0; i * tick < fmax && i < 100; i++) {
+      const px = x(i * tick);
+      if (i === 0 || right - px >= 46) ctx.fillText(numberText(i * tick), px, bottom + 18);
+    }
+    ctx.textAlign = 'right'; ctx.fillText(numberText(fmax), right + 4, bottom + 18);
+    ctx.textAlign = 'center'; ctx.fillText('周波数（Hz）', (right + left) / 2, height - 9);
+    ctx.textAlign = 'left';
+  }
+
+  function showBin(index) {
+    if (!result || !result.modes.length || index === selected) return;
+    selected = index;
+    if (index < 0) {
+      $('readout').textContent = hint;
+    } else {
+      const {binWidth, fmax, bins} = result;
+      const low = numberText(index * binWidth);
+      const high = numberText(Math.min((index + 1) * binWidth, fmax));
+      const end = index === bins.length - 1 ? '以下' : '未満';
+      const b = bins[index];
+      $('readout').textContent = low + ' Hz 以上 ' + high + ' Hz ' + end + '　計 ' +
+        (b.axial + b.tangential + b.oblique) + ' 件（軸波 ' + b.axial + '、接線波 ' +
+        b.tangential + '、斜入射波 ' + b.oblique + '）';
+    }
+    drawChart();
+  }
+
+  function pickBin(event) {
+    if (!result || !plotArea) return;
+    const px = event.clientX - canvas.getBoundingClientRect().left;
+    const {left, right} = plotArea;
+    if (px < left || px > right) { showBin(-1); return; }
+    const hz = ((px - left) / (right - left)) * result.fmax;
+    showBin(Math.min(result.bins.length - 1, Math.floor(hz / result.binWidth)));
+  }
+  canvas.addEventListener('pointermove', pickBin);
+  canvas.addEventListener('pointerdown', pickBin);
+  canvas.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') showBin(-1); });
+  canvas.addEventListener('keydown', event => {
+    if (!result || !result.modes.length) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const last = result.bins.length - 1;
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      showBin(selected < 0 ? (step > 0 ? 0 : last) : Math.max(0, Math.min(last, selected + step)));
+    }
+  });
+
+  function renderTable() {
+    const modes = result ? result.modes : [];
+    const start = page * pageSize;
+    const rows = document.createDocumentFragment();
+    for (const mode of modes.slice(start, start + pageSize)) {
+      const row = document.createElement('tr');
+      for (const value of [mode.p, mode.q, mode.r, mode.freq_hz.toFixed(2)]) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+      }
+      const type = row.insertCell();
+      type.className = 'type ' + mode.type;
+      type.textContent = names[mode.type];
+      rows.appendChild(row);
+    }
+    $('mode-rows').replaceChildren(rows);
+    $('table-wrap').scrollTop = 0;
+    $('pages').hidden = !modes.length;
+    $('page-back').disabled = !page;
+    $('page-forward').disabled = start + pageSize >= modes.length;
+    $('page-info').textContent = modes.length ?
+      (start + 1) + '–' + Math.min(start + pageSize, modes.length) + ' 件 / 全 ' + modes.length + ' 件' : '';
+    $('table-empty').hidden = modes.length > 0;
+    $('table-empty').textContent = result ? '指定した範囲のモードは0件です。' : '計算結果がここに表示されます。';
+  }
+  $('page-back').addEventListener('click', () => { if (page > 0) { page--; renderTable(); } });
+  $('page-forward').addEventListener('click', () => {
+    if (result && (page + 1) * pageSize < result.modes.length) { page++; renderTable(); }
+  });
+
+  function render() {
+    page = 0; selected = -1;
+    $('total').textContent = result ? result.modes.length.toLocaleString('ja-JP') : '—';
+    for (const key of keys) $(key).textContent = result ? result.counts[key].toLocaleString('ja-JP') : '—';
+    $('volume').textContent = result ? numberText(result.volume) + ' m³' : '—';
+    $('schroeder').textContent = !result ? '—' : result.schroeder === null ? 'T60 未入力' : numberText(result.schroeder) + ' Hz';
+    $('bin-width').textContent = result ? numberText(result.binWidth) + ' Hz 刻み' : '';
+    const hasModes = Boolean(result && result.modes.length);
+    $('empty-chart').hidden = hasModes;
+    $('empty-chart').textContent = result ? '指定した範囲のモードは0件です。' : '条件を入力して「計算する」を押してください。';
+    $('readout').textContent = hasModes ? hint : '';
+    canvas.tabIndex = hasModes ? 0 : -1;
+    renderTable();
+    drawChart();
+  }
+
+  function clearError() {
+    $('error').hidden = true;
+    for (const input of form.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid');
+  }
+  function compute() {
+    if (!accepted || gate.open) return;
+    clearError();
+    const conditions = {};
+    const labels = {lx: 'Lx', ly: 'Ly', lz: 'Lz', c: '音速', fmax: '上限周波数', t60: '残響時間'};
+    try {
+      for (const [key, label] of Object.entries(labels)) {
+        const input = $(key);
+        if (key === 't60' && input.value === '' && !input.validity.badInput) { conditions[key] = null; continue; }
+        if (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber <= 0) {
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+          throw new RangeError(label + 'には 0 より大きい数値を入力してください。');
+        }
+        conditions[key] = input.valueAsNumber;
+      }
+      const {fmax} = conditions;
+      const calculated = calculateRoomModes(conditions);
+      const binWidth = Math.max(10, niceStep(fmax / 60));
+      result = {...calculated, fmax, binWidth, bins: binRoomModes(calculated.modes, fmax, binWidth)};
+    } catch (error) {
+      result = null;
+      $('error').textContent = error.message;
+      $('error').hidden = false;
+    }
+    render();
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); compute(); });
+  form.addEventListener('input', () => {
+    if (!accepted) return;
+    clearError();
+    if (result) { result = null; render(); }
+  });
+
+  const sketches = [...document.querySelectorAll('.sketch')];
+  function redraw() {
+    sketches.forEach(drawRoom);
+    drawChart();
+  }
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(redraw);
+    [canvas, ...sketches].forEach(element => observer.observe(element));
+  }
+  window.addEventListener('resize', redraw);
+  gate.addEventListener('cancel', event => event.preventDefault());
+  $('accept').addEventListener('click', () => {
+    gate.close();
+    if (accepted) return;
+    accepted = true;
+    $('workspace').inert = false;
+    $('notice').disabled = false;
+    $('compute').disabled = false;
+    compute();
+    $('app-title').focus({preventScroll: true});
+  });
+  $('notice').addEventListener('click', () => { gate.showModal(); redraw(); });
+  gate.showModal();
+  redraw();
+})();
+</script>
+</body>
+</html>
