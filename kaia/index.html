@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音響コード Web 版ツール集（サンプル） | susumuse.github.io</title>
+<style>
+  body { background:#101418; color:#e8edf2; font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; margin:0; padding:24px; line-height:1.7; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; }
+  .note { background:#1a2129; border:1px solid #2c3642; border-radius:8px; padding:12px 16px; font-size:.9rem; }
+  ul { list-style:none; padding:0; }
+  li { background:#161c23; border:1px solid #2c3642; border-radius:8px; padding:14px 16px; margin:10px 0; }
+  a { color:#7cc4ff; font-weight:600; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .desc { font-size:.9rem; color:#b9c4cf; }
+  .src { font-size:.8rem; color:#7d8a97; }
+</style>
+</head>
+<body>
+<main>
+<h1>音響コード Web 版ツール集</h1>
+<p class="note">このページのツールはすべて <strong>サンプル（コンセプト）版</strong>です。研究コードの Web 化の試行として公開しており、実務の設計・評価には使用しないでください。各ツールは開いた後に OK を押してから使えます。</p>
+<ul>
+  <li><a href="fdtd2d.html">2D FDTD 室内音場シミュレータ</a>
+    <div class="desc">2次元 FDTD で室内の音場を計算し、受音点を動かしてレベル分布を見る。</div>
+    <div class="src">元のコード: FDTD / testcodes</div></li>
+  <li><a href="wave-tcs.html">波動方程式デモ（弦・膜）</a>
+    <div class="desc">1次元の弦と2次元の膜の波動方程式（FTCS）を動かして見る。</div>
+    <div class="src">元のコード: testcodes（TCS 法試作群）</div></li>
+  <li><a href="room-modes.html">室内固有周波数（室モード）</a>
+    <div class="desc">直方体室の固有周波数を全モード列挙し、種別ごとの分布と Schroeder 周波数を見る。</div>
+    <div class="src">元のコード: Functionlist（Eigenfrequency_Room）</div></li>
+  <li><a href="mobility.html">有限平板の駆動点モビリティ</a>
+    <div class="desc">単純支持矩形板の有限モビリティをモード和で計算し、無限板の値と比べる。</div>
+    <div class="src">元のコード: Functionlist / AIJ_2019_Spring（su_FiniteMobility_point）</div></li>
+  <li><a href="signal-compare.html">信号解析の比較（FFT／帯域レベル）</a>
+    <div class="desc">正弦波合成と矩形波で、FFT レベルとオクターブバンドの Leq・Lmax の違いを比べる。</div>
+    <div class="src">元のコード: Acoustics_public（FFTとの比較）</div></li>
+  <li><a href="sampling-distribution.html">受音点サンプリングのばらつき</a>
+    <div class="desc">受音点数 1〜5 点・1000 回サンプリングで、推定値の分布がどう縮むかを見る（合成フィールド）。</div>
+    <div class="src">元のコード: JSPS2020（全点空間測定の解析）</div></li>
+  <li><a href="ml-rating.html">機械学習による評価値予測（概念デモ）</a>
+    <div class="desc">帯域レベルから単一数値評価を決定木で予測し、通った分岐をたどる（合成データ）。</div>
+    <div class="src">元のコード: DA_FloorImpact2020（機械学習による床衝撃音予測）</div></li>
+</ul>
+</main>
+</body>
+</html>

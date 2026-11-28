@@ -1,0 +1,574 @@
+<!doctype html>
+<!-- サンプル（コンセプト）版です。実務の設計・評価には使用しないでください。 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>床衝撃音の単一数値評価｜KAIA</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0c1118; --panel: #131b25; --inset: #101720; --line: #2b3745;
+  --text: #eef3f7; --sub: #b5c2d0; --muted: #9cabbc;
+  --aqua: #70dfcf; --amber: #ffbb83; --violet: #b8acff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-size: 1rem; line-height: 1.6; }
+h1, h2, h3, p, figure { margin: 0; }
+button, input { font: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
+[hidden] { display: none !important; }
+.shell { width: min(1184px, calc(100% - 64px)); margin-inline: auto; }
+.topbar { border-bottom: 1px solid var(--line); background: #10161e; }
+.topbar .shell, .brand, nav { display: flex; align-items: center; }
+.topbar .shell { min-height: 58px; justify-content: space-between; gap: 16px; }
+.brand { gap: 10px; }
+.brand-mark { width: 31px; height: 31px; flex: none; }
+.brand b { font-size: 1.03rem; letter-spacing: .08em; }
+.brand-name { border-left: 1px solid var(--line); padding-left: 12px; font-size: .82rem; color: var(--sub); }
+nav { gap: 24px; }
+nav a { text-decoration: none; padding-block: 8px; color: var(--sub); font-size: .87rem; }
+nav a:hover { color: var(--aqua); text-decoration: underline; text-underline-offset: 5px; }
+main { padding: 36px 0 56px; }
+h1 { font-size: clamp(1.7rem, 3.5vw, 2.65rem); line-height: 1.3; letter-spacing: .015em; }
+.intro p { color: var(--sub); margin-top: 8px; }
+.notice { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border: 1px solid #65523c;
+  border-radius: 9px; background: #24211e; margin: 23px 0 18px; }
+.notice-icon { flex: none; width: 24px; height: 24px; color: var(--amber); }
+.notice-copy { flex: 1; }
+.notice strong { font-size: .94rem; }
+.notice p { color: #e0cbb8; font-size: .87rem; }
+.notice button { border: 0; border-radius: 6px; background: var(--amber); color: #282019;
+  padding: 9px 17px; min-height: 42px; font-size: .9rem; font-weight: 700; cursor: pointer; }
+.notice button:hover { background: #ffcca3; }
+#confirmed { font-size: .86rem; color: #e0cbb8; }
+.panel { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); min-width: 0; }
+.metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-block: 18px; }
+.metric { padding: 0 clamp(14px, 2.3vw, 32px); min-width: 0; }
+.metric + .metric { border-left: 1px solid var(--line); }
+.metric h2 { font-size: .94rem; font-weight: 600; }
+.metric .symbol { color: var(--muted); margin-left: .25em; }
+.readout { display: flex; align-items: baseline; gap: .5em; margin: 1px 0; }
+.readout output { color: var(--text); font: 600 clamp(1.7rem,3vw,2.45rem)/1.35 ui-monospace, Menlo, Consolas, monospace; letter-spacing: -.04em; }
+.metric:first-child output { color: var(--aqua); }
+.metric:nth-child(2) output { color: var(--violet); }
+.unit, .metric p { color: var(--muted); font-size: .81rem; }
+.dashboard { display: grid; grid-template-columns: minmax(300px, .83fr) minmax(0, 1.55fr); gap: 16px; margin-top: 16px; }
+.card { padding: 20px 24px; }
+.card h2, .section-title { font-size: 1.14rem; line-height: 1.45; letter-spacing: .018em; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hint { color: var(--muted); font-size: .82rem; }
+fieldset { margin: 10px 0 0; border: 0; padding: 0; min-width: 0; }
+.band-row { display: grid; grid-template-columns: 65px minmax(40px, 1fr) 68px; gap: 13px; align-items: center; min-height: 56px; }
+.band-row + .band-row { border-top: 1px solid #26313d; }
+.band-name { font-size: .98rem; font-weight: 650; }
+.band-name small { color: var(--muted); font-size: .77rem; font-weight: 450; }
+.band-name span { display: block; color: var(--muted); font-size: .74rem; font-weight: 400; }
+.band-row input[type=number] { width: 100%; min-width: 0; padding: 6px 3px; border: 1px solid #425363;
+  border-radius: 5px; text-align: center; background: var(--inset); color: var(--text);
+  font: 550 .95rem/1.4 ui-monospace, Menlo, Consolas, monospace; appearance: textfield; -moz-appearance: textfield; }
+.band-row input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+.band-row input:disabled { opacity: .62; }
+.band-row input[aria-invalid=true] { border-color: var(--amber); }
+.band-row input[type=range] { margin: 0; width: 100%; min-width: 0; height: 30px; appearance: none; background: transparent; cursor: pointer; }
+.band-row input:disabled { cursor: default; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(to right, var(--aqua) var(--fill), #394652 var(--fill)); }
+input[type=range]::-moz-range-track { height: 5px; border-radius: 5px; background: #394652; }
+input[type=range]::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--aqua); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: #c0f6ec; border: 2px solid var(--aqua); }
+input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: #c0f6ec; border: 2px solid var(--aqua); }
+.input-hint { padding-top: 8px; }
+#error { color: var(--amber); }
+.chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.legend { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--sub); font-size: .8rem; }
+.legend span { display: inline-flex; gap: 7px; align-items: center; }
+.legend svg { flex: none; }
+#band-chart, #tree-chart { display: block; width: 100%; font-family: inherit; }
+#band-chart { margin-top: 11px; }
+.tree-panel, .method { margin-top: 16px; }
+.tree-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tree-layout { display: flex; flex-direction: column; }
+.tree-figure { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; padding: 8px; }
+.tree-figure figcaption { color: var(--muted); padding: 2px 5px 4px; font-size: .8rem; }
+.tree-edge { fill: none; stroke: #455369; stroke-width: 1.5; }
+.tree-edge.is-active { stroke: var(--violet); stroke-width: 2.7; }
+.tree-node rect { fill: #1b2531; stroke: #49586c; }
+.tree-node.leaf rect { fill: #1c2131; stroke: #494761; }
+.tree-node.is-active rect { fill: #302d48; stroke: var(--violet); stroke-width: 2; }
+.tree-node text { fill: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tree-node .node-top { fill: var(--sub); font-size: 12px; }
+.tree-node.is-active text { fill: #e0dbff; }
+.branch-label { font-size: 12px; fill: var(--muted); paint-order: stroke; stroke: var(--inset); stroke-width: 5px; stroke-linejoin: round; }
+.branch-label.is-active { fill: #d1c9ff; }
+.path-box { margin-top: 18px; }
+.path-box h3 { font-size: .97rem; }
+#path-hint { font-size: .85rem; color: var(--muted); margin-top: 5px; }
+#decision-path { list-style: none; padding: 0; margin: 9px 0 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+#decision-path:empty { display: none; }
+#decision-path li { padding: 8px 12px; background: var(--inset); border-left: 2px solid var(--violet); border-radius: 0 5px 5px 0; }
+.path-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: .83rem; }
+.path-top b { color: #d1c9ff; font-size: .86rem; }
+.path-test { color: var(--sub); margin-top: 4px; font-size: .84rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.method-grid { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.method h3 { font-size: .95rem; margin-bottom: 4px; }
+.method p { font-size: .92rem; color: var(--sub); }
+.method-grid > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
+.training { display: flex; gap: 8px 20px; align-items: baseline; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 17px; padding-top: 14px; color: var(--sub); font-size: .87rem; }
+.training strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 800px) {
+  .shell { width: calc(100% - 36px); }
+  .dashboard { grid-template-columns: minmax(255px, .8fr) minmax(0, 1fr); }
+  .card { padding: 17px; }
+  .band-row { gap: 8px; grid-template-columns: 55px minmax(35px,1fr) 59px; }
+  .chart-heading { gap: 5px; }
+}
+@media (max-width: 650px) {
+  .shell { width: calc(100% - 28px); }
+  main { padding-top: 23px; }
+  nav { gap: 14px; }
+  .brand-name { display: none; }
+  .intro p { font-size: .93rem; }
+  .notice { gap: 10px; padding: 13px; flex-wrap: wrap; margin-top: 18px; }
+  .notice-copy { flex: 1 1 200px; }
+  .notice button { margin-left: 34px; }
+  .metrics { padding-block: 12px; }
+  .metric { padding-inline: 9px; }
+  .metric h2 { font-size: .8rem; }
+  .metric .symbol { display: none; }
+  .readout { gap: 3px; flex-wrap: wrap; }
+  .readout output { font-size: clamp(1.14rem,4.6vw,1.75rem); }
+  .metric p, .unit { font-size: .74rem; }
+  .dashboard, .method-grid, #decision-path { grid-template-columns: 1fr; }
+  .dashboard, .method-grid { gap: 12px; }
+  .method-grid > div + div { border: 0; padding: 0; }
+  .tree-figure { order: 2; }
+  #decision-path { gap: 5px; }
+  .tree-head { gap: 3px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="shell">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#183936"/><path d="M5 16h4l2-7 4 16 4-20 3 14 2-5 3 1" fill="none" stroke="#70dfcf" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <b>KAIA</b><span class="brand-name">建築音響ツール</span>
+    </div>
+    <nav aria-label="ページ内目次"><a href="#evaluation">評価</a><a href="#decision-tree">決定木</a><a href="#method">手法</a></nav>
+  </div>
+</header>
+<main class="shell">
+  <header class="intro" id="evaluation">
+    <h1>床衝撃音の単一数値評価</h1>
+    <p>4つの帯域レベルを動かして、ルールによる評価と決定木の予測を比較できます。</p>
+  </header>
+  <section class="notice" aria-labelledby="notice-title">
+    <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10.4 4.3a1.85 1.85 0 0 1 3.2 0L21 17.9a1.8 1.8 0 0 1-1.6 2.7H4.6A1.8 1.8 0 0 1 3 17.9Z"/><path d="M12 9v5m0 2v1"/></svg>
+    <div class="notice-copy"><strong id="notice-title">合成データを使ったサンプル（コンセプト）版</strong>
+      <p>実務の設計・評価には使用しないでください。</p></div>
+    <button type="button" id="accept-gate" disabled>OK・デモを開始</button><span id="confirmed" hidden>確認済み</span>
+  </section>
+  <noscript><p>計算にはブラウザの JavaScript を有効にしてください。</p></noscript>
+  <section class="panel metrics" aria-label="評価結果">
+    <div class="metric"><h2>ルール値 <span class="symbol">R</span></h2><div class="readout"><output id="rule-value">—</output><span class="unit">dB</span></div><p id="rule-note">基準を引いた差の最大値</p></div>
+    <div class="metric"><h2>木の予測値 <span class="symbol">R̂</span></h2><div class="readout"><output id="prediction-value">—</output><span class="unit">dB</span></div><p>到達した葉の値</p></div>
+    <div class="metric"><h2>予測とルールの差</h2><div class="readout"><output id="difference-value">—</output><span class="unit">dB</span></div><p>予測値 − ルール値</p></div>
+  </section>
+  <div class="dashboard">
+    <section class="panel card" aria-labelledby="inputs-heading">
+      <div class="heading"><h2 id="inputs-heading">帯域レベルの入力</h2><span class="hint">単位 dB</span></div>
+      <fieldset id="inputs" disabled><legend class="sr">周波数帯域別のレベル</legend></fieldset>
+      <p class="hint input-hint" id="input-hint">入力範囲 20～100 dB（0.1 dB刻み）</p>
+      <p class="hint" id="error" role="alert" hidden>4帯域すべてに、範囲内の値を0.1 dB刻みで入力してください。</p>
+    </section>
+    <figure class="panel card" aria-labelledby="band-heading">
+      <div class="chart-heading"><h2 id="band-heading">帯域レベルとデモ基準曲線</h2>
+        <div class="legend" aria-hidden="true"><span><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" rx="2" fill="#70dfcf"/></svg>帯域レベル</span>
+        <span><svg width="24" height="12"><path d="M0 6h24" stroke="#ffbb83" stroke-width="2" stroke-dasharray="4 2"/><circle cx="12" cy="6" r="3" fill="#101720" stroke="#ffbb83" stroke-width="2"/></svg>デモ基準曲線</span></div></div>
+      <svg id="band-chart" height="252" role="img" aria-labelledby="band-chart-title band-chart-desc"></svg>
+    </figure>
+  </div>
+  <section class="panel card tree-panel" id="decision-tree" aria-labelledby="tree-heading">
+    <div class="tree-head"><h2 class="section-title" id="tree-heading">決定木と予測経路</h2><p class="hint">深さ3のCART回帰木</p></div>
+    <div class="tree-layout">
+      <figure class="tree-figure">
+        <svg id="tree-chart" height="285" role="img" aria-labelledby="tree-chart-title tree-chart-desc"></svg>
+        <figcaption>各分岐で入力値としきい値を比較します。紫の線が選んだ経路です。図のしきい値と葉の値は小数第2位までの表示です（単位 dB）。</figcaption>
+      </figure>
+      <div class="path-box"><h3>入力値が通った経路</h3><p id="path-hint">OK を押すと、各分岐の判定を表示します。</p><ol id="decision-path"></ol></div>
+    </div>
+  </section>
+  <section class="panel card method" id="method" aria-labelledby="method-heading">
+    <h2 id="method-heading">評価の手法とデモの範囲</h2>
+    <div class="method-grid">
+      <div><h3>元研究のワークフロー</h3><p>DA_FloorImpact2020 では、ランダムフォレストで帯域別の床衝撃音レベルを予測し、浅い決定木で単一数値評価の L 数を予測しました。木をたどると、どの帯域のどの条件が予測を分けたかを読めます。</p></div>
+      <div><h3>このデモで計算する R</h3><p>帯域レベルを直接入力し、各帯域でレベルからデモ基準値を引きます。その最大値がルール値 R = max<sub>b</sub> (L<sub>b</sub> − REF<sub>b</sub>) です。木はこの R を合成データから学習しています。実測データベースは使用していません。</p></div>
+    </div>
+    <p style="margin-top:12px">63・125・250・500 Hz の基準値 60・55・50・45 dB は本ツール独自のデモ値で、JIS A 1419-2 の基準曲線ではありません。R と木の予測値は JIS の等級値ではありません。</p>
+    <div class="training"><span>参照実装の学習時性能（合成600件）</span><strong>R² = 0.879</strong><strong>RMSE = 2.2 dB</strong></div>
+  </section>
+</main>
+<script type="application/json" id="rating-model">{
+ "bands": [
+  "L63",
+  "L125",
+  "L250",
+  "L500"
+ ],
+ "ref": [
+  60.0,
+  55.0,
+  50.0,
+  45.0
+ ],
+ "tree": {
+  "feature": 1,
+  "threshold": 61.65972421838388,
+  "left": {
+   "feature": 0,
+   "threshold": 60.16929703187014,
+   "left": {
+    "feature": 1,
+    "threshold": 54.404713596495284,
+    "left": {
+     "value": -2.3962033709106296,
+     "n": 101
+    },
+    "right": {
+     "value": 2.983215320570855,
+     "n": 43
+    },
+    "value": -0.7898491783154639,
+    "n": 144
+   },
+   "right": {
+    "feature": 0,
+    "threshold": 64.42392932675986,
+    "left": {
+     "value": 3.8233028031592453,
+     "n": 130
+    },
+    "right": {
+     "value": 7.566991213101056,
+     "n": 86
+    },
+    "value": 5.313845410821263,
+    "n": 216
+   },
+   "value": 2.8723675751665723,
+   "n": 360
+  },
+  "right": {
+   "feature": 1,
+   "threshold": 66.93982251705542,
+   "left": {
+    "feature": 2,
+    "threshold": 59.38267777912307,
+    "left": {
+     "value": 9.5045305411861,
+     "n": 115
+    },
+    "right": {
+     "value": 13.20996470061526,
+     "n": 29
+    },
+    "value": 10.250763809404472,
+    "n": 144
+   },
+   "right": {
+    "feature": 1,
+    "threshold": 70.8291650789379,
+    "left": {
+     "value": 14.504532691726146,
+     "n": 67
+    },
+    "right": {
+     "value": 19.507167354202814,
+     "n": 29
+    },
+    "value": 16.01574524601597,
+    "n": 96
+   },
+   "value": 12.556756384049072,
+   "n": 240
+  },
+  "value": 6.746123098719572,
+  "n": 600
+ }
+}</script>
+<script id="rating-core">
+"use strict";
+function evaluateRating(levels, model) {
+  const rule = Math.max(...levels.map((level, index) => level - model.ref[index]));
+  const path = [];
+  let node = model.tree;
+  while ("feature" in node) {
+    const matched = levels[node.feature] <= node.threshold;
+    path.push({ node, matched });
+    node = matched ? node.left : node.right;
+  }
+  return { rule, prediction: node.value, path };
+}
+</script>
+<script>
+"use strict";
+(() => {
+  const byId = id => document.getElementById(id);
+  const model = JSON.parse(byId("rating-model").textContent);
+  const bands = model.bands.map(band => band.slice(1));
+  const initialLevels = [68, 61, 55, 47];
+  const minimum = 20, maximum = 100;
+  const inputs = byId("inputs"), gate = byId("accept-gate");
+  const svgNS = "http://www.w3.org/2000/svg";
+  const chart = byId("band-chart"), treeChart = byId("tree-chart");
+  let accepted = false, levels = [...initialLevels], result = null;
+
+  function svgElement(parent, tag, attributes, text) {
+    const element = document.createElementNS(svgNS, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    if (text !== undefined) element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  function display(value, signed = false) {
+    const rounded = Number(value.toFixed(2));
+    const sign = rounded < 0 ? "−" : signed && rounded > 0 ? "+" : "";
+    return sign + Math.abs(rounded).toFixed(2);
+  }
+
+  function setFill(range) {
+    range.style.setProperty("--fill", (100 * (range.valueAsNumber - minimum) / (maximum - minimum)) + "%");
+  }
+
+  const controls = bands.map((band, i) => {
+    const row = document.createElement("div");
+    row.className = "band-row";
+    const label = document.createElement("label");
+    label.className = "band-name";
+    label.htmlFor = "level-" + band;
+    label.append(band + " ");
+    const unit = document.createElement("small"), ref = document.createElement("span");
+    unit.textContent = "Hz";
+    ref.textContent = "基準 " + model.ref[i] + " dB";
+    label.append(unit, ref);
+    const range = document.createElement("input"), number = document.createElement("input");
+    range.type = "range";
+    number.type = "number";
+    range.id = "range-" + band;
+    number.id = "level-" + band;
+    for (const input of [range, number]) {
+      input.min = minimum;
+      input.max = maximum;
+      input.step = "0.1";
+      input.value = initialLevels[i];
+      input.setAttribute("aria-label", band + " Hz 帯域レベル（dB）" + (input === range ? " スライダー" : " 数値"));
+      input.setAttribute("aria-describedby", "input-hint");
+    }
+    number.inputMode = "decimal";
+    setFill(range);
+    row.append(label, range, number);
+    inputs.append(row);
+
+    function updateInput(event) {
+      if (!accepted) return;
+      if (event.target === range) number.value = range.value;
+      else if (Number.isFinite(number.valueAsNumber) && number.validity.valid) range.value = number.value;
+      setFill(range);
+      update();
+    }
+    for (const input of [range, number]) {
+      input.addEventListener("input", updateInput);
+      input.addEventListener("change", updateInput);
+    }
+    return { range, number };
+  });
+
+  function drawBands() {
+    const width = Math.max(200, chart.clientWidth), height = 252;
+    const left = 34, right = 10, top = 27, bottom = 218;
+    const slot = (width - left - right) / bands.length;
+    const x = i => left + slot * (i + 0.5);
+    const y = value => bottom - value / maximum * (bottom - top);
+    const barWidth = Math.min(68, slot * 0.48);
+    chart.replaceChildren();
+    chart.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svgElement(chart, "title", {id: "band-chart-title"}, "帯域別の入力レベルとデモ基準曲線");
+    svgElement(chart, "desc", {id: "band-chart-desc"}, bands.map((band, i) =>
+      band + " Hz：入力 " + (levels[i] === null ? "未入力" : levels[i] + " dB") + "、基準 " + model.ref[i] + " dB").join("。"));
+    const defs = svgElement(chart, "defs", {});
+    const grad = svgElement(defs, "linearGradient", {id: "bar-fill", x1: "0%", y1: "0%", x2: "0%", y2: "100%"});
+    svgElement(grad, "stop", {offset: "0%", "stop-color": "#70dfcf"});
+    svgElement(grad, "stop", {offset: "100%", "stop-color": "#3d968c"});
+    const axis = {fill: "#b5c2d0", "font-size": 12};
+    svgElement(chart, "text", {x: 0, y: 14, ...axis}, "dB");
+    for (let tick = 0; tick <= maximum; tick += 20) {
+      svgElement(chart, "line", {x1: left, x2: width - right, y1: y(tick), y2: y(tick), stroke: tick ? "#2b3745" : "#526172", "stroke-dasharray": tick ? "3 4" : "none"});
+      svgElement(chart, "text", {x: left - 7, y: y(tick) + 4, "text-anchor": "end", ...axis}, tick);
+    }
+    bands.forEach((band, i) => {
+      svgElement(chart, "text", {x: x(i), y: bottom + 22, "text-anchor": "middle", fill: "#d5dfe7", "font-size": 13}, band + " Hz");
+      if (levels[i] === null) return;
+      const bar = svgElement(chart, "rect", {x: x(i) - barWidth / 2, y: y(levels[i]), width: barWidth, height: bottom - y(levels[i]), rx: 3, fill: "url(#bar-fill)"});
+      svgElement(bar, "title", {}, band + " Hz　入力 " + levels[i] + " dB");
+    });
+    svgElement(chart, "polyline", {points: model.ref.map((v, i) => x(i) + "," + y(v)).join(" "), fill: "none", stroke: "#ffbb83", "stroke-width": 2, "stroke-dasharray": "6 4"});
+    model.ref.forEach((v, i) => {
+      const dot = svgElement(chart, "circle", {cx: x(i), cy: y(v), r: 4, fill: "#22282d", stroke: "#ffbb83", "stroke-width": 2});
+      svgElement(dot, "title", {}, bands[i] + " Hz　デモ基準 " + v + " dB");
+      if (levels[i] !== null) {
+        // Lift labels above both series when the line is close to the column top.
+        const labelY = Math.abs(y(v) - y(levels[i])) < 25 ? Math.min(y(v), y(levels[i])) : y(levels[i]);
+        svgElement(chart, "text", {x: x(i), y: labelY - 7, "text-anchor": "middle", fill: "#b0f0e4", "font-size": 14, "font-weight": 600, stroke: "#131b25", "stroke-width": 3, "paint-order": "stroke"}, levels[i]);
+      }
+    });
+  }
+
+  function drawTree() {
+    const width = Math.max(200, treeChart.clientWidth);
+    // Small screens use an indented tree; all nodes fit without horizontal scrolling.
+    const compact = width < 670;
+    const positions = new Map(), edges = [], activeNodes = new Set();
+    let row = 0, leafCount = 0;
+    if (result) {
+      for (const {node, matched} of result.path) {
+        activeNodes.add(node);
+        activeNodes.add(matched ? node.left : node.right);
+      }
+    }
+
+    function arrange(node, depth) {
+      const index = row++;
+      const position = {x: 0, y: compact ? 20 + index * 38 : 25 + depth * 76};
+      positions.set(node, position);
+      if (compact) position.x = 10 + depth * Math.min(33, width / 13);
+      if ("feature" in node) {
+        const left = arrange(node.left, depth + 1), right = arrange(node.right, depth + 1);
+        if (!compact) position.x = (left.x + right.x) / 2;
+        edges.push({parent: node, child: node.left, matched: true}, {parent: node, child: node.right, matched: false});
+      } else if (!compact) {
+        position.x = (leafCount++ + 0.5) * width / 8;
+      }
+      return position;
+    }
+    arrange(model.tree, 0);
+    const height = compact ? row * 38 + 4 : 283;
+    const nodeWidth = Math.min(124, width / 8 - 9);
+    treeChart.setAttribute("viewBox", "0 0 " + width + " " + height);
+    treeChart.setAttribute("height", height);
+    treeChart.replaceChildren();
+    svgElement(treeChart, "title", {id: "tree-chart-title"}, "深さ3の決定木と選択した経路");
+    const description = [];
+    const isActiveEdge = edge => activeNodes.has(edge.parent) && activeNodes.has(edge.child);
+    function describe(node) {
+      if (!("feature" in node)) return "予測値 " + display(node.value) + " dB";
+      return bands[node.feature] + " Hz が " + node.threshold + " dB 以下";
+    }
+    // Shared stems must keep the selected colour on top.
+    const orderedEdges = [...edges].sort((a, b) => Number(isActiveEdge(a)) - Number(isActiveEdge(b)));
+    for (const edge of orderedEdges) {
+      const {parent, child, matched} = edge;
+      const a = positions.get(parent), b = positions.get(child);
+      const active = isActiveEdge(edge);
+      const mid = (a.y + b.y) / 2;
+      const d = compact ? 'M' + (a.x + 6) + ' ' + (a.y + 14) + ' V' + b.y + ' H' + b.x :
+        'M' + a.x + ' ' + (a.y + 21) + ' V' + mid + ' H' + b.x + ' V' + (b.y - 21);
+      svgElement(treeChart, "path", {d, class: "tree-edge" + (active ? " is-active" : "")});
+      if (!compact) {
+        svgElement(treeChart, "text", {x: (a.x + b.x) / 2, y: mid - 4, "text-anchor": "middle", class: "branch-label" + (active ? " is-active" : "")}, matched ? "該当" : "非該当");
+      }
+      description.push(describe(parent) + "、" + (matched ? "該当" : "非該当") + "なら " + describe(child));
+    }
+    svgElement(treeChart, "desc", {id: "tree-chart-desc"}, description.join("。"));
+    const incoming = new Map(edges.map(edge => [edge.child, edge.matched]));
+    for (const [node, p] of positions) {
+      const leaf = !("feature" in node);
+      const group = svgElement(treeChart, "g", {class: "tree-node" + (leaf ? " leaf" : "") + (activeNodes.has(node) ? " is-active" : "")});
+      svgElement(group, "title", {}, describe(node));
+      if (compact) {
+        const branch = incoming.has(node) ? (incoming.get(node) ? "該当" : "非該当") + " ｜ " : "";
+        const label = leaf ? "予測 " + display(node.value) : bands[node.feature] + " Hz ≤ " + display(node.threshold);
+        const w = Math.min(width - p.x - 2, 222);
+        svgElement(group, "rect", {x: p.x, y: p.y - 14, width: w, height: 28, rx: 5});
+        svgElement(group, "text", {x: p.x + 7, y: p.y + 5}, branch + label);
+      } else {
+        svgElement(group, "rect", {x: p.x - nodeWidth / 2, y: p.y - 21, width: nodeWidth, height: 42, rx: 6});
+        svgElement(group, "text", {x: p.x, y: p.y - 3, "text-anchor": "middle", class: "node-top"}, leaf ? "予測 R̂" : bands[node.feature] + " Hz");
+        svgElement(group, "text", {x: p.x, y: p.y + 14, "text-anchor": "middle", "font-weight": 600}, leaf ? display(node.value) : "≤ " + display(node.threshold));
+      }
+    }
+  }
+
+  function drawPath() {
+    const list = byId("decision-path");
+    list.replaceChildren();
+    const hint = byId("path-hint");
+    hint.hidden = Boolean(result);
+    if (!result) {
+      hint.textContent = accepted ? "4帯域の有効な入力がそろうと経路を表示します。" : "OK を押すと、各分岐の判定を表示します。";
+      return;
+    }
+    result.path.forEach(({node, matched}, i) => {
+      const item = document.createElement("li"), top = document.createElement("div");
+      const verdict = document.createElement("b"), test = document.createElement("p");
+      top.className = "path-top";
+      top.append((i + 1) + ".　" + bands[node.feature] + " Hz");
+      verdict.textContent = matched ? "該当（左）" : "非該当（右）";
+      top.append(verdict);
+      test.className = "path-test";
+      test.textContent = "条件 ≤ " + node.threshold + " dB ／ 入力 " + levels[node.feature] + " dB";
+      item.append(top, test);
+      list.append(item);
+    });
+  }
+
+  function update() {
+    levels = controls.map(({number}) => {
+      const valid = Number.isFinite(number.valueAsNumber) && number.validity.valid;
+      number.setAttribute("aria-invalid", String(!valid));
+      return valid ? number.valueAsNumber : null;
+    });
+    const valid = levels.every(value => value !== null);
+    byId("error").hidden = valid;
+    result = accepted && valid ? evaluateRating(levels, model) : null;
+    byId("rule-value").textContent = result ? display(result.rule) : "—";
+    byId("prediction-value").textContent = result ? display(result.prediction) : "—";
+    byId("difference-value").textContent = result ? display(result.prediction - result.rule, true) : "—";
+    const maxBands = result ? bands.filter((band, i) => Math.abs(levels[i] - model.ref[i] - result.rule) < 1e-9) : [];
+    byId("rule-note").textContent = result ? "最大差の帯域　" + maxBands.join("・") + " Hz" : "基準を引いた差の最大値";
+    drawBands();
+    drawTree();
+    drawPath();
+  }
+
+  gate.addEventListener("click", () => {
+    if (accepted) return;
+    accepted = true;
+    inputs.disabled = false;
+    gate.hidden = true;
+    byId("confirmed").hidden = false;
+    update();
+    controls[0].range.focus({preventScroll: true});
+  });
+
+  if (typeof ResizeObserver === "function") {
+    for (const [element, draw] of [[chart, drawBands], [treeChart, drawTree]]) {
+      let lastWidth = -1;
+      new ResizeObserver(entries => {
+        const width = entries[0].contentRect.width;
+        if (width !== lastWidth) { lastWidth = width; draw(); }
+      }).observe(element);
+    }
+  } else {
+    window.addEventListener("resize", () => { drawBands(); drawTree(); });
+  }
+  update();
+  gate.disabled = false;
+})();
+</script>
+</body>
+</html>
