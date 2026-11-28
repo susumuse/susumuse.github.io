@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>受音点サンプリングのばらつき評価（合成音場デモ）</title>
+  <script id="plotly-cdn-script" src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elevated: #111827;
+      --surface: #162033;
+      --surface-alt: #1d293f;
+      --border: #2a3954;
+      --border-strong: #3b4f73;
+      --text: #e5edf8;
+      --text-muted: #94a3b8;
+      --text-subtle: #64748b;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.45);
+      --warn-text: #fcd34d;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.45);
+      --danger-text: #fca5a5;
+      --info-bg: rgba(56, 189, 248, 0.10);
+      --info-border: rgba(56, 189, 248, 0.35);
+      --success: #34d399;
+      --true-line: #f59e0b;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    /* Persistent disclaimer strip at very top */
+    .top-notice {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(239, 68, 68, 0.12));
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: var(--warn-text);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+
+    .top-notice .badge-warn {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.25);
+      border: 1px solid var(--warn-border);
+      color: #fef3c7;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .top-notice strong {
+      color: #fef3c7;
+    }
+
+    /* Header */
+    header.page-header {
+      margin-bottom: 20px;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .chip.synthetic {
+      color: #bae6fd;
+      background: var(--info-bg);
+      border-color: var(--info-border);
+    }
+
+    header.page-header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+    }
+
+    header.page-header p.subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Gate Card */
+    .gate-card {
+      background: var(--surface);
+      border: 1.5px solid var(--warn-border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .gate-card.accepted {
+      display: none;
+    }
+
+    .gate-title {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fef3c7;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gate-list {
+      margin: 0 0 18px;
+      padding-left: 20px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .gate-list li {
+      margin-bottom: 8px;
+    }
+
+    .gate-list li strong {
+      color: #fde68a;
+    }
+
+    .gate-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Buttons & Inputs */
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 8px 14px;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #25344f;
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+      padding: 10px 22px;
+    }
+
+    button.btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.btn-sm {
+      font-size: 13px;
+      padding: 6px 11px;
+    }
+
+    button.btn-toggle.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+
+    input[type="number"], select {
+      font-family: var(--mono);
+      font-size: 13px;
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 9px;
+    }
+
+    input[type="number"]:disabled, select:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Locked Workspace */
+    .workspace {
+      position: relative;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .workspace.locked {
+      opacity: 0.28;
+      filter: grayscale(0.5);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Cards & Grid */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .card-desc {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .kpi-value.accent {
+      color: var(--true-line);
+    }
+
+    .kpi-value.good {
+      color: var(--success);
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      margin-top: 2px;
+      font-family: var(--mono);
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .control-group label {
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-family: var(--mono);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+    }
+
+    .status-pill.ref-match {
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    /* Charts layout */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .plot-container {
+      width: 100%;
+      min-height: 390px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .plot-fallback {
+      padding: 32px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .btn-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sample-preview-bar {
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .sample-preview-info {
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    table.stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.stats-table th,
+    table.stats-table td {
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.stats-table th {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    table.stats-table th:first-child,
+    table.stats-table td:first-child {
+      text-align: left;
+    }
+
+    table.stats-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.stats-table tbody tr:hover {
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    table.stats-table td.num {
+      font-family: var(--mono);
+    }
+
+    .n-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .bar-cell {
+      min-width: 110px;
+    }
+
+    .spread-bar-track {
+      height: 8px;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .spread-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Takeaway callout */
+    .takeaway-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+
+    .takeaway-box h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: #bae6fd;
+    }
+
+    .takeaway-box ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text);
+    }
+
+    .takeaway-box li {
+      margin-bottom: 4px;
+    }
+
+    /* Spec details */
+    details.spec-details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    details.spec-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      outline: none;
+    }
+
+    details.spec-details .spec-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    code.inline {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #e2e8f0;
+    }
+
+    footer.page-footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-subtle);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Persistent Top Disclaimer Banner -->
+    <div class="top-notice" role="alert">
+      <span class="badge-warn">サンプル（コンセプト）版</span>
+      <span>
+        <strong>実務の設計・評価には使用しないでください。</strong>
+        本ツールの空間音場分布は実測データではなく、<strong>数式で合成した例示用フィールド</strong>です。
+      </span>
+    </div>
+
+    <header class="page-header">
+      <div class="header-meta">
+        <span class="chip synthetic">合成フィールド（非実測・例示用）</span>
+        <span class="chip">JSPS2020 手法再現デモ</span>
+        <span class="chip">室 5.0×4.0 m / 候補 285 点</span>
+      </div>
+      <h1>受音点サンプリングのばらつき評価ツール</h1>
+      <p class="subtitle">
+        床衝撃音の全点空間測定から受音点数 n = 1〜5 点を繰り返し非復元抽出（1000回）し、
+        エネルギー平均推定値のばらつきが受音点数によってどう縮むかを可視化する Web デモです。
+      </p>
+    </header>
+
+    <!-- Gate Panel (must click OK before using calculation features) -->
+    <section id="disclaimer-gate" class="gate-card" aria-labelledby="gate-heading">
+      <h2 id="gate-heading" class="gate-title">ご利用前の確認（サンプル・コンセプト版）</h2>
+      <ul class="gate-list">
+        <li>本ツールは <strong>サンプル（コンセプト）版</strong> です。<strong>実務の設計・性能評価・判定には使用しないでください。</strong></li>
+        <li>表示される室内の音圧レベル分布は実測データではなく、説明用に数式で生成した <strong>合成フィールド（例示）</strong> です。</li>
+        <li>計算は JSPS2020（受音点数 1〜5 点・1000 回サンプリングによる推定値のばらつき評価）の方法をブラウザ上で再現するものです。</li>
+      </ul>
+      <div class="gate-actions">
+        <button id="gate-ok-btn" type="button" class="btn-primary">OK（内容を理解してツールを有効化する）</button>
+        <span style="font-size: 12.5px; color: var(--text-muted);">※ OK を押すまで計算機能は無効化されています。</span>
+      </div>
+    </section>
+
+    <!-- Main Application Workspace (locked until gate OK is clicked) -->
+    <main id="app-workspace" class="workspace locked" aria-disabled="true">
+      <!-- Parameter Controls -->
+      <section class="controls-bar" aria-label="計算条件">
+        <div class="control-group">
+          <label for="input-trials">
+            試行回数
+            <input id="input-trials" type="number" min="100" max="5000" step="100" value="1000" style="width: 84px;" disabled>
+          </label>
+          <label for="input-seed">
+            LCGシード
+            <input id="input-seed" type="number" min="1" max="2147483646" step="1" value="12345" style="width: 100px;" disabled>
+          </label>
+          <button id="btn-run" type="button" class="btn-sm" disabled>再計算</button>
+          <button id="btn-reset" type="button" class="btn-sm" disabled>参照条件に戻す</button>
+        </div>
+        <div class="control-group">
+          <span id="ref-status-pill" class="status-pill ref-match">参照条件: seed=12345, 1000回</span>
+        </div>
+      </section>
+
+      <!-- KPI Summary -->
+      <section class="kpi-grid" aria-label="主要指標">
+        <div class="kpi-box">
+          <div class="kpi-label">真値（全285点エネルギー平均）</div>
+          <div id="kpi-true" class="kpi-value accent">--</div>
+          <div id="kpi-true-exact" class="kpi-sub">合成フィールド真値</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">合成フィールド範囲 (min – max)</div>
+          <div id="kpi-range" class="kpi-value">--</div>
+          <div id="kpi-points" class="kpi-sub">19 × 15 = 285 点（0.25 m 格子）</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">標準偏差の縮小 (n=1 → n=5)</div>
+          <div id="kpi-std-drop" class="kpi-value good">--</div>
+          <div id="kpi-std-ratio" class="kpi-sub">不偏標準偏差 ddof=1</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">90%幅 (p95−p5) の縮小</div>
+          <div id="kpi-iqr-drop" class="kpi-value good">--</div>
+          <div id="kpi-iqr-sub" class="kpi-sub">n=1 → n=5</div>
+        </div>
+      </section>
+
+      <!-- Charts Grid: 1. Spatial Field Heatmap & 2. Histogram -->
+      <section class="charts-grid">
+        <!-- 1. Spatial Field Distribution Map -->
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header">
+            <h2 class="card-title">1. 合成フィールドの空間分布マップ</h2>
+            <span class="chip synthetic">合成・例示データ</span>
+          </div>
+          <p class="card-desc">
+            5.0 × 4.0 m の室内に 0.25 m 格子・壁際余白 0.25 m で配置した候補点 285 点の音圧レベル分布 L(x, y)。
+            下のボタンで実際の抽出試行における受音点配置を重ねて確認できます。
+          </p>
+          <div id="plot-heatmap" class="plot-container">
+            <div class="plot-fallback">OK を押してツールを有効化すると空間分布マップを表示します。</div>
+          </div>
+          <div class="sample-preview-bar">
+            <div class="btn-group">
+              <label for="preview-n" style="color: var(--text-muted);">抽出例 n=</label>
+              <select id="preview-n" disabled>
+                <option value="1">1 点</option>
+                <option value="2">2 点</option>
+                <option value="3" selected>3 点</option>
+                <option value="4">4 点</option>
+                <option value="5">5 点</option>
+              </select>
+              <button id="btn-prev-trial" type="button" class="btn-sm" disabled>前の試行</button>
+              <button id="btn-next-trial" type="button" class="btn-sm" disabled>次の試行</button>
+              <button id="btn-toggle-overlay" type="button" class="btn-sm btn-toggle active" disabled>抽出点表示 ON</button>
+            </div>
+            <div id="sample-preview-info" class="sample-preview-info">--</div>
+          </div>
+        </div>
+
+        <!-- 2. Histogram per n with True Value Line -->
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header">
+            <h2 class="card-title">2. 受音点数 n ごとの推定値ヒストグラム</h2>
+            <div class="btn-group" role="group" aria-label="ヒストグラム表示切替">
+              <button id="mode-overlay" type="button" class="btn-sm btn-toggle active" disabled>重ね表示 (n=1〜5)</button>
+              <button id="mode-single" type="button" class="btn-sm btn-toggle" disabled>個別表示</button>
+            </div>
+          </div>
+          <p class="card-desc">
+            各 n で 1000 回抽出したエネルギー平均推定値の分布と真値ライン（破線）。
+            受音点数が増えるにつれて山が細く鋭くなり、真値周辺に集中します。
+          </p>
+          <div id="single-n-selector" class="btn-group" style="margin-bottom: 10px; display: none;">
+            <span style="font-size: 12.5px; color: var(--text-muted); margin-right: 4px;">表示する受音点数:</span>
+            <button type="button" class="btn-sm btn-toggle single-n-btn active" data-n="1" disabled>n = 1</button>
+            <button type="button" class="btn-sm btn-toggle single-n-btn" data-n="2" disabled>n = 2</button>
+            <button type="button" class="btn-sm btn-toggle single-n-btn" data-n="3" disabled>n = 3</button>
+            <button type="button" class="btn-sm btn-toggle single-n-btn" data-n="4" disabled>n = 4</button>
+            <button type="button" class="btn-sm btn-toggle single-n-btn" data-n="5" disabled>n = 5</button>
+          </div>
+          <div id="plot-histogram" class="plot-container">
+            <div class="plot-fallback">OK を押してツールを有効化するとヒストグラムを表示します。</div>
+          </div>
+          <div class="sample-preview-bar">
+            <span style="color: var(--text-muted);">
+              オレンジ破線 = 真値（全点エネルギー平均） / 個別表示では 5–95 パーセンタイル範囲も表示
+            </span>
+            <span id="hist-summary-inline" class="sample-preview-info">--</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Statistics Table & Key Takeaway -->
+      <section class="card" aria-labelledby="stats-heading">
+        <div class="card-header">
+          <h2 id="stats-heading" class="card-title">3. 受音点数 n ごとの統計表</h2>
+          <label style="font-size: 12.5px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input id="toggle-4dec" type="checkbox" disabled>
+            小数 4 桁で表示（検証・照合用）
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>受音点数 n</th>
+                <th>平均 [dB]</th>
+                <th>真値との差 [dB]</th>
+                <th>標準偏差 (不偏) [dB]</th>
+                <th>p5 [dB]</th>
+                <th>p95 [dB]</th>
+                <th class="bar-cell">90%幅 (p95−p5) [dB]</th>
+              </tr>
+            </thead>
+            <tbody id="stats-tbody">
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                  OK を押してツールを有効化すると統計表を計算・表示します。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway-box" id="takeaway-box">
+          <h3>要点：受音点数を増やすと推定値のばらつきが縮む</h3>
+          <ul id="takeaway-list">
+            <li>受音点数 n を増やすほど、サンプリングによる推定値のばらつき（標準偏差および p5〜p95 の 90% 幅）は着実に縮小します。</li>
+            <li>1 点測定（n = 1）では受音点位置の偏りにより真値から大きく外れるリスクがありますが、複数点のエネルギー平均をとることで空間代表性が高まります。</li>
+            <li>本結果は <strong>数式で合成した例示フィールド</strong> に対するシミュレーションであり、実測の床衝撃音音場とは分布形状が異なるため、実務の設計・評価には使用しないでください。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Specification Details -->
+      <details class="spec-details">
+        <summary>計算仕様・合成フィールドの定義（参照実装と同一）</summary>
+        <div class="spec-body">
+          <p style="margin-top: 0;">
+            <strong>室・候補点</strong>: 5.0 × 4.0 m、格子間隔 0.25 m、壁際余白 0.25 m（x = 0.25..4.75 m の 19 点 × y = 0.25..3.75 m の 15 点 = 285 点、x 外側・y 内側ループ順）。
+          </p>
+          <p>
+            <strong>合成フィールド（例示用・非実測）</strong>:
+            <code class="inline">L(x, y) = 68 + Σ a_pq · sin(p·π·x / Lx) · sin(q·π·y / Ly)</code><br>
+            項 <code class="inline">(p, q, a)</code>: (1,0,4.0), (0,1,3.0), (1,1,-2.5), (2,0,2.0), (2,1,1.5), (0,2,-1.8), (3,1,1.2), (2,2,-1.0)
+          </p>
+          <p>
+            <strong>真値・推定値</strong>: 全点または抽出点のエネルギー平均 <code class="inline">10 · log10(mean(10^(L/10)))</code>。
+          </p>
+          <p style="margin-bottom: 0;">
+            <strong>サンプリング・統計</strong>: n = 1..5、各 1000 回（既定）。LCG（seed = 12345、<code class="inline">s = (1103515245·s + 12345) mod 2^31</code>、<code class="inline">u = s / 2^31</code>）を n 昇順に連続消費し、部分 Fisher-Yates（非復元）で抽出。標準偏差は不偏（ddof = 1）、p5・p95 は線形補間（NumPy percentile 既定方式）。
+          </p>
+        </div>
+      </details>
+    </main>
+
+    <footer class="page-footer">
+      受音点サンプリングのばらつき評価（合成音場コンセプトデモ） — 実務の設計・評価には使用しないでください。
+    </footer>
+  </div>
+
+  <!-- Core Pure-JS Calculation Module (no DOM dependencies; directly testable in Node.js) -->
+  <script id="sampling-core">
+    (function (root) {
+      "use strict";
+
+      const ROOM_CONFIG = Object.freeze({
+        Lx: 5.0,
+        Ly: 4.0,
+        step: 0.25,
+        margin: 0.25,
+        baseDb: 68.0,
+        defaultSeed: 12345,
+        defaultTrials: 1000,
+        nMin: 1,
+        nMax: 5
+      });
+
+      const TERMS = Object.freeze([
+        [1, 0, 4.0],
+        [0, 1, 3.0],
+        [1, 1, -2.5],
+        [2, 0, 2.0],
+        [2, 1, 1.5],
+        [0, 2, -1.8],
+        [3, 1, 1.2],
+        [2, 2, -1.0]
+      ]);
+
+      /**
+       * Generate candidate grid coordinates and synthetic sound field levels.
+       * Outer loop x = 0.25..4.75 (19), inner loop y = 0.25..3.75 (15) -> 285 points.
+       */
+      function generateField(config = ROOM_CONFIG, terms = TERMS) {
+        const { Lx, Ly, step, margin, baseDb } = config;
+        const nx = Math.round((Lx - 2 * margin) / step) + 1;
+        const ny = Math.round((Ly - 2 * margin) / step) + 1;
+
+        const xs = [];
+        for (let ix = 0; ix < nx; ix++) {
+          xs.push(margin + ix * step);
+        }
+        const ys = [];
+        for (let iy = 0; iy < ny; iy++) {
+          ys.push(margin + iy * step);
+        }
+
+        const points = [];
+        const values = [];
+        // zMatrix[iy][ix] for Plotly heatmap (rows = y, cols = x)
+        const zMatrix = Array.from({ length: ny }, () => new Array(nx));
+
+        let minDb = Infinity;
+        let maxDb = -Infinity;
+
+        for (let ix = 0; ix < nx; ix++) {
+          const x = xs[ix];
+          for (let iy = 0; iy < ny; iy++) {
+            const y = ys[iy];
+            let sumTerms = 0.0;
+            for (let t = 0; t < terms.length; t++) {
+              const p = terms[t][0];
+              const q = terms[t][1];
+              const a = terms[t][2];
+              sumTerms += a * Math.sin(p * Math.PI * x / Lx) * Math.sin(q * Math.PI * y / Ly);
+            }
+            const L = baseDb + sumTerms;
+            points.push({ x, y, L });
+            values.push(L);
+            zMatrix[iy][ix] = L;
+            if (L < minDb) minDb = L;
+            if (L > maxDb) maxDb = L;
+          }
+        }
+
+        const trueDb = energyAverage(values);
+        return {
+          xs,
+          ys,
+          points,
+          values,
+          zMatrix,
+          N: values.length,
+          trueDb,
+          minDb,
+          maxDb
+        };
+      }
+
+      /**
+       * Energy average in dB: 10 * log10(mean(10^(L/10)))
+       */
+      function energyAverage(vals) {
+        let sumEnergy = 0.0;
+        for (let i = 0; i < vals.length; i++) {
+          sumEnergy += Math.pow(10, vals[i] / 10);
+        }
+        return 10 * Math.log10(sumEnergy / vals.length);
+      }
+
+      /**
+       * LCG matching Python ref_sampling.py exactly:
+       * s = (1103515245 * s + 12345) mod 2^31
+       * u = s / 2^31
+       * Uses Math.imul to preserve exact low 31 bits without IEEE-754 53-bit overflow.
+       */
+      class LCG {
+        constructor(seed) {
+          this.s = (seed >>> 0) & 0x7fffffff;
+        }
+        next() {
+          this.s = (Math.imul(1103515245, this.s) + 12345) & 0x7fffffff;
+          return this.s / 2147483648;
+        }
+      }
+
+      function mean(arr) {
+        let s = 0.0;
+        for (let i = 0; i < arr.length; i++) {
+          s += arr[i];
+        }
+        return s / arr.length;
+      }
+
+      /**
+       * Unbiased sample standard deviation (ddof = 1)
+       */
+      function stdSample(arr, m) {
+        const avg = m !== undefined ? m : mean(arr);
+        let sq = 0.0;
+        for (let i = 0; i < arr.length; i++) {
+          const d = arr[i] - avg;
+          sq += d * d;
+        }
+        return Math.sqrt(sq / (arr.length - 1));
+      }
+
+      /**
+       * Linear-interpolation percentile matching numpy.percentile default method='linear'
+       */
+      function percentileLinear(arr, p) {
+        const sorted = Float64Array.from(arr).sort();
+        const pos = (p / 100) * (sorted.length - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.ceil(pos);
+        const frac = pos - lo;
+        return sorted[lo] + frac * (sorted[hi] - sorted[lo]);
+      }
+
+      /**
+       * Run partial Fisher-Yates without-replacement sampling for n = nMin..nMax.
+       * Consumes the single LCG instance continuously in ascending n order.
+       */
+      function runSamplingSimulation(options = {}) {
+        const seed = options.seed !== undefined ? options.seed : ROOM_CONFIG.defaultSeed;
+        const trials = options.trials !== undefined ? options.trials : ROOM_CONFIG.defaultTrials;
+        const nMin = options.nMin !== undefined ? options.nMin : ROOM_CONFIG.nMin;
+        const nMax = options.nMax !== undefined ? options.nMax : ROOM_CONFIG.nMax;
+        const field = options.field || generateField();
+
+        const N = field.N;
+        const pts = field.values;
+        // Precompute linear energy 10^(L/10) for speed while remaining numerically identical
+        const energies = new Float64Array(N);
+        for (let i = 0; i < N; i++) {
+          energies[i] = Math.pow(10, pts[i] / 10);
+        }
+
+        const rng = new LCG(seed);
+        const results = [];
+
+        for (let n = nMin; n <= nMax; n++) {
+          const ests = new Float64Array(trials);
+          const chosenTrials = new Array(trials);
+
+          for (let t = 0; t < trials; t++) {
+            const idx = new Int32Array(N);
+            for (let i = 0; i < N; i++) {
+              idx[i] = i;
+            }
+            const chosen = new Int32Array(n);
+            let sumE = 0.0;
+            for (let k = 0; k < n; k++) {
+              const j = k + Math.floor(rng.next() * (N - k));
+              const tmp = idx[k];
+              idx[k] = idx[j];
+              idx[j] = tmp;
+              const picked = idx[k];
+              chosen[k] = picked;
+              sumE += energies[picked];
+            }
+            ests[t] = 10 * Math.log10(sumE / n);
+            chosenTrials[t] = chosen;
+          }
+
+          const m = mean(ests);
+          const s = stdSample(ests, m);
+          const p5 = percentileLinear(ests, 5);
+          const p95 = percentileLinear(ests, 95);
+
+          results.push({
+            n,
+            meanDb: m,
+            stdDb: s,
+            p5Db: p5,
+            p95Db: p95,
+            estimates: Array.from(ests),
+            chosenTrials
+          });
+        }
+
+        return {
+          seed,
+          trials,
+          field,
+          trueDb: field.trueDb,
+          results
+        };
+      }
+
+      root.SamplingCore = {
+        ROOM_CONFIG,
+        TERMS,
+        generateField,
+        energyAverage,
+        LCG,
+        mean,
+        stdSample,
+        percentileLinear,
+        runSamplingSimulation
+      };
+    })(typeof globalThis !== "undefined" ? globalThis : window);
+  </script>
+
+  <!-- UI, Gate & Plotly Visualization Module -->
+  <script id="sampling-ui">
+    (function () {
+      "use strict";
+
+      const Core = window.SamplingCore;
+      const N_COLORS = {
+        1: "#f43f5e",
+        2: "#f97316",
+        3: "#eab308",
+        4: "#22c55e",
+        5: "#38bdf8"
+      };
+
+      const state = {
+        gateAccepted: false,
+        sim: null,
+        histMode: "overlay", // 'overlay' | 'single'
+        singleN: 1,
+        previewN: 3,
+        previewTrialIdx: 0,
+        showOverlayPoints: true,
+        decimals: 2
+      };
+
+      // DOM elements
+      const elGate = document.getElementById("disclaimer-gate");
+      const elGateOk = document.getElementById("gate-ok-btn");
+      const elWorkspace = document.getElementById("app-workspace");
+      const elTrials = document.getElementById("input-trials");
+      const elSeed = document.getElementById("input-seed");
+      const elBtnRun = document.getElementById("btn-run");
+      const elBtnReset = document.getElementById("btn-reset");
+      const elRefStatus = document.getElementById("ref-status-pill");
+
+      const elKpiTrue = document.getElementById("kpi-true");
+      const elKpiTrueExact = document.getElementById("kpi-true-exact");
+      const elKpiRange = document.getElementById("kpi-range");
+      const elKpiPoints = document.getElementById("kpi-points");
+      const elKpiStdDrop = document.getElementById("kpi-std-drop");
+      const elKpiStdRatio = document.getElementById("kpi-std-ratio");
+      const elKpiIqrDrop = document.getElementById("kpi-iqr-drop");
+      const elKpiIqrSub = document.getElementById("kpi-iqr-sub");
+
+      const elPreviewN = document.getElementById("preview-n");
+      const elBtnPrevTrial = document.getElementById("btn-prev-trial");
+      const elBtnNextTrial = document.getElementById("btn-next-trial");
+      const elBtnToggleOverlay = document.getElementById("btn-toggle-overlay");
+      const elSamplePreviewInfo = document.getElementById("sample-preview-info");
+
+      const elModeOverlay = document.getElementById("mode-overlay");
+      const elModeSingle = document.getElementById("mode-single");
+      const elSingleNSelector = document.getElementById("single-n-selector");
+      const elSingleNBtns = Array.from(document.querySelectorAll(".single-n-btn"));
+      const elHistSummary = document.getElementById("hist-summary-inline");
+
+      const elToggle4Dec = document.getElementById("toggle-4dec");
+      const elStatsTbody = document.getElementById("stats-tbody");
+      const elTakeawayList = document.getElementById("takeaway-list");
+
+      const elPlotHeatmap = document.getElementById("plot-heatmap");
+      const elPlotHistogram = document.getElementById("plot-histogram");
+
+      function fmt(val, digits) {
+        const d = digits !== undefined ? digits : state.decimals;
+        return val.toFixed(d);
+      }
+
+      function fmtSigned(val, digits) {
+        const d = digits !== undefined ? digits : state.decimals;
+        return (val >= 0 ? "+" : "") + val.toFixed(d);
+      }
+
+      function unlockWorkspace() {
+        state.gateAccepted = true;
+        elGate.classList.add("accepted");
+        elWorkspace.classList.remove("locked");
+        elWorkspace.setAttribute("aria-disabled", "false");
+
+        const interactive = elWorkspace.querySelectorAll("button, input, select");
+        interactive.forEach((node) => {
+          node.disabled = false;
+        });
+
+        runAndRender();
+      }
+
+      function runAndRender() {
+        if (!state.gateAccepted) return;
+
+        let trials = parseInt(elTrials.value, 10);
+        if (!Number.isFinite(trials) || trials < 100) trials = 100;
+        if (trials > 5000) trials = 5000;
+        elTrials.value = String(trials);
+
+        let seed = parseInt(elSeed.value, 10);
+        if (!Number.isFinite(seed) || seed < 1) seed = 12345;
+        if (seed > 2147483646) seed = 2147483646;
+        elSeed.value = String(seed);
+
+        state.sim = Core.runSamplingSimulation({ seed, trials });
+        if (state.previewTrialIdx >= trials) {
+          state.previewTrialIdx = 0;
+        }
+
+        const isRef =
+          seed === Core.ROOM_CONFIG.defaultSeed &&
+          trials === Core.ROOM_CONFIG.defaultTrials;
+        elRefStatus.textContent = isRef
+          ? `参照条件: seed=${seed}, ${trials}回`
+          : `カスタム条件: seed=${seed}, ${trials}回`;
+        elRefStatus.classList.toggle("ref-match", isRef);
+
+        renderKpis();
+        renderTableAndTakeaway();
+        renderHeatmap();
+        renderHistogram();
+      }
+
+      function renderKpis() {
+        const { field, trueDb, results } = state.sim;
+        const r1 = results[0];
+        const r5 = results[results.length - 1];
+        const w1 = r1.p95Db - r1.p5Db;
+        const w5 = r5.p95Db - r5.p5Db;
+
+        elKpiTrue.textContent = `${trueDb.toFixed(2)} dB`;
+        elKpiTrueExact.textContent = `厳密値: ${trueDb.toFixed(4)} dB`;
+
+        elKpiRange.textContent = `${field.minDb.toFixed(1)} – ${field.maxDb.toFixed(1)} dB`;
+        elKpiPoints.textContent = `${field.xs.length} × ${field.ys.length} = ${field.N} 点（0.25 m 格子）`;
+
+        elKpiStdDrop.textContent = `${r1.stdDb.toFixed(2)} → ${r5.stdDb.toFixed(2)} dB`;
+        const stdPct = ((1 - r5.stdDb / r1.stdDb) * 100).toFixed(0);
+        elKpiStdRatio.textContent = `約 ${stdPct}% 縮小（不偏標準偏差）`;
+
+        elKpiIqrDrop.textContent = `${w1.toFixed(2)} → ${w5.toFixed(2)} dB`;
+        const wPct = ((1 - w5 / w1) * 100).toFixed(0);
+        elKpiIqrSub.textContent = `約 ${wPct}% 縮小（p95 − p5）`;
+      }
+
+      function renderTableAndTakeaway() {
+        const { trueDb, results, trials } = state.sim;
+        const maxSpread = Math.max(...results.map((r) => r.p95Db - r.p5Db));
+
+        elStatsTbody.innerHTML = "";
+        results.forEach((r) => {
+          const diff = r.meanDb - trueDb;
+          const spread = r.p95Db - r.p5Db;
+          const barPct = maxSpread > 0 ? Math.max(4, (spread / maxSpread) * 100) : 0;
+          const color = N_COLORS[r.n] || "#38bdf8";
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <span class="n-badge">
+                <span class="color-dot" style="background:${color};"></span>
+                n = ${r.n} 点
+              </span>
+            </td>
+            <td class="num" title="${r.meanDb.toFixed(6)} dB">${fmt(r.meanDb)}</td>
+            <td class="num" title="${diff.toFixed(6)} dB">${fmtSigned(diff)}</td>
+            <td class="num" title="${r.stdDb.toFixed(6)} dB">${fmt(r.stdDb)}</td>
+            <td class="num" title="${r.p5Db.toFixed(6)} dB">${fmt(r.p5Db)}</td>
+            <td class="num" title="${r.p95Db.toFixed(6)} dB">${fmt(r.p95Db)}</td>
+            <td class="num bar-cell" title="${spread.toFixed(6)} dB">
+              <div>${fmt(spread)}</div>
+              <div class="spread-bar-track">
+                <div class="spread-bar-fill" style="width:${barPct.toFixed(1)}%; background:${color};"></div>
+              </div>
+            </td>
+          `;
+          elStatsTbody.appendChild(tr);
+        });
+
+        const r1 = results[0];
+        const r3 = results[2];
+        const r5 = results[results.length - 1];
+        const w1 = r1.p95Db - r1.p5Db;
+        const w5 = r5.p95Db - r5.p5Db;
+
+        elTakeawayList.innerHTML = `
+          <li>
+            <strong>受音点数を増やすほど推定値のばらつきは明確に縮みます</strong>：
+            この合成音場（各 ${trials} 回試行）では、n = 1 点の標準偏差 <strong>${r1.stdDb.toFixed(2)} dB</strong>（90%幅 ${w1.toFixed(2)} dB）に対し、
+            n = 3 点で <strong>${r3.stdDb.toFixed(2)} dB</strong>、n = 5 点では <strong>${r5.stdDb.toFixed(2)} dB</strong>（90%幅 ${w5.toFixed(2)} dB）まで縮小しました。
+          </li>
+          <li>
+            <strong>1点測定の偏りリスク</strong>：n = 1 点では p5〜p95 が ${r1.p5Db.toFixed(2)}〜${r1.p95Db.toFixed(2)} dB と広く、真値（${trueDb.toFixed(2)} dB）から ±2〜3 dB 程度ずれる抽出が珍しくありません。
+          </li>
+          <li>
+            <strong>利用上の注意</strong>：本フィールドは実測データではなく数式で合成した例示用データです。実際の床衝撃音測定のばらつきは室形状・周波数・床構造に依存するため、実務の設計・評価には使用しないでください。
+          </li>
+        `;
+      }
+
+      function getPlotlyBaseLayout() {
+        return {
+          paper_bgcolor: "#111827",
+          plot_bgcolor: "#0f172a",
+          font: {
+            color: "#cbd5e1",
+            family: '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif',
+            size: 12
+          },
+          margin: { l: 56, r: 22, t: 36, b: 50 }
+        };
+      }
+
+      function renderHeatmap() {
+        const { field, results, trueDb } = state.sim;
+        const previewRes = results.find((r) => r.n === state.previewN) || results[0];
+        const trialIdx = state.previewTrialIdx % previewRes.estimates.length;
+        const chosenIndices = previewRes.chosenTrials[trialIdx];
+        const trialEst = previewRes.estimates[trialIdx];
+        const diff = trialEst - trueDb;
+
+        elSamplePreviewInfo.textContent =
+          `試行 #${trialIdx + 1} (n=${previewRes.n}): 推定 ${trialEst.toFixed(2)} dB (真値差 ${fmtSigned(diff, 2)} dB)`;
+
+        if (typeof window.Plotly === "undefined") {
+          elPlotHeatmap.innerHTML =
+            '<div class="plot-fallback">Plotly CDN を読み込めませんでした（オフライン環境など）。統計表の数値計算は正常に完了しています。</div>';
+          return;
+        }
+
+        elPlotHeatmap.innerHTML = "";
+
+        const traces = [
+          {
+            type: "heatmap",
+            x: field.xs,
+            y: field.ys,
+            z: field.zMatrix,
+            colorscale: "Viridis",
+            colorbar: {
+              title: { text: "L [dB]", side: "right", font: { size: 12, color: "#cbd5e1" } },
+              tickfont: { color: "#94a3b8", size: 11 },
+              thickness: 14,
+              len: 0.9
+            },
+            hovertemplate: "x = %{x:.2f} m<br>y = %{y:.2f} m<br>L(x,y) = %{z:.2f} dB<extra></extra>",
+            name: "合成音場"
+          }
+        ];
+
+        if (state.showOverlayPoints) {
+          const sx = [];
+          const sy = [];
+          const stext = [];
+          for (let i = 0; i < chosenIndices.length; i++) {
+            const pt = field.points[chosenIndices[i]];
+            sx.push(pt.x);
+            sy.push(pt.y);
+            stext.push(`受音点 ${i + 1}: (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}) m → ${pt.L.toFixed(2)} dB`);
+          }
+          traces.push({
+            type: "scatter",
+            mode: "markers+text",
+            x: sx,
+            y: sy,
+            text: sx.map((_, idx) => String(idx + 1)),
+            textposition: "top center",
+            textfont: { color: "#ffffff", size: 11, family: "monospace" },
+            hovertext: stext,
+            hoverinfo: "text",
+            marker: {
+              size: 11,
+              color: "#f43f5e",
+              line: { color: "#ffffff", width: 2 },
+              symbol: "circle"
+            },
+            name: `抽出点 (n=${previewRes.n})`
+          });
+        }
+
+        const layout = Object.assign(getPlotlyBaseLayout(), {
+          title: {
+            text: "合成音圧レベル分布 L(x, y) [dB]（例示・非実測）",
+            font: { size: 13, color: "#e2e8f0" },
+            x: 0.02,
+            xanchor: "left"
+          },
+          xaxis: {
+            title: "x [m]",
+            range: [0, Core.ROOM_CONFIG.Lx],
+            dtick: 1,
+            gridcolor: "#1e293b",
+            zeroline: false,
+            linecolor: "#334155"
+          },
+          yaxis: {
+            title: "y [m]",
+            range: [0, Core.ROOM_CONFIG.Ly],
+            dtick: 1,
+            scaleanchor: "x",
+            scaleratio: 1,
+            gridcolor: "#1e293b",
+            zeroline: false,
+            linecolor: "#334155"
+          },
+          shapes: [
+            {
+              type: "rect",
+              x0: 0,
+              y0: 0,
+              x1: Core.ROOM_CONFIG.Lx,
+              y1: Core.ROOM_CONFIG.Ly,
+              line: { color: "#64748b", width: 1.5, dash: "dot" },
+              fillcolor: "rgba(0,0,0,0)"
+            }
+          ],
+          showlegend: false
+        });
+
+        window.Plotly.react(elPlotHeatmap, traces, layout, {
+          responsive: true,
+          displayModeBar: true,
+          modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d"]
+        });
+      }
+
+      function renderHistogram() {
+        const { results, trueDb, field } = state.sim;
+
+        // Shared x-axis bounds across all n so narrowing is visually obvious
+        const allMin = Math.min(field.minDb, ...results.map((r) => Math.min(...r.estimates)));
+        const allMax = Math.max(field.maxDb, ...results.map((r) => Math.max(...r.estimates)));
+        const xStart = Math.floor((allMin - 0.3) * 4) / 4;
+        const xEnd = Math.ceil((allMax + 0.3) * 4) / 4;
+        const binSize = 0.2;
+
+        if (state.histMode === "overlay") {
+          elHistSummary.textContent = `全 n=1〜5 を重ね表示（ビン幅 ${binSize} dB）`;
+        } else {
+          const r = results.find((item) => item.n === state.singleN) || results[0];
+          elHistSummary.textContent =
+            `n=${r.n}: 平均 ${r.meanDb.toFixed(2)} dB / SD ${r.stdDb.toFixed(2)} dB / p5–p95 [${r.p5Db.toFixed(2)}, ${r.p95Db.toFixed(2)}]`;
+        }
+
+        if (typeof window.Plotly === "undefined") {
+          elPlotHistogram.innerHTML =
+            '<div class="plot-fallback">Plotly CDN を読み込めませんでした（オフライン環境など）。統計表の数値計算は正常に完了しています。</div>';
+          return;
+        }
+
+        elPlotHistogram.innerHTML = "";
+
+        const traces = [];
+        const shapes = [];
+        const annotations = [];
+
+        if (state.histMode === "overlay") {
+          results.forEach((r) => {
+            traces.push({
+              type: "histogram",
+              x: r.estimates,
+              name: `n = ${r.n} (SD ${r.stdDb.toFixed(2)})`,
+              opacity: 0.48,
+              marker: {
+                color: N_COLORS[r.n],
+                line: { color: N_COLORS[r.n], width: 0.7 }
+              },
+              xbins: { start: xStart, end: xEnd, size: binSize },
+              hovertemplate: `n=${r.n}<br>推定値: %{x:.2f} dB<br>度数: %{y}<extra></extra>`
+            });
+          });
+        } else {
+          const r = results.find((item) => item.n === state.singleN) || results[0];
+          traces.push({
+            type: "histogram",
+            x: r.estimates,
+            name: `n = ${r.n} 点`,
+            opacity: 0.82,
+            marker: {
+              color: N_COLORS[r.n],
+              line: { color: "#0f172a", width: 0.8 }
+            },
+            xbins: { start: xStart, end: xEnd, size: binSize },
+            hovertemplate: `n=${r.n}<br>推定値: %{x:.2f} dB<br>度数: %{y}<extra></extra>`
+          });
+
+          // Shaded p5 - p95 90% interval
+          shapes.push({
+            type: "rect",
+            xref: "x",
+            yref: "paper",
+            x0: r.p5Db,
+            x1: r.p95Db,
+            y0: 0,
+            y1: 1,
+            fillcolor: "rgba(56, 189, 248, 0.11)",
+            line: { width: 0 },
+            layer: "below"
+          });
+
+          // p5 & p95 lines
+          shapes.push(
+            {
+              type: "line",
+              xref: "x",
+              yref: "paper",
+              x0: r.p5Db,
+              x1: r.p5Db,
+              y0: 0,
+              y1: 0.92,
+              line: { color: "#94a3b8", width: 1.5, dash: "dot" }
+            },
+            {
+              type: "line",
+              xref: "x",
+              yref: "paper",
+              x0: r.p95Db,
+              x1: r.p95Db,
+              y0: 0,
+              y1: 0.92,
+              line: { color: "#94a3b8", width: 1.5, dash: "dot" }
+            }
+          );
+
+          annotations.push(
+            {
+              x: r.p5Db,
+              y: 0.94,
+              xref: "x",
+              yref: "paper",
+              text: `p5: ${r.p5Db.toFixed(2)}`,
+              showarrow: false,
+              xanchor: "right",
+              font: { size: 11, color: "#cbd5e1" },
+              bgcolor: "rgba(15, 23, 42, 0.75)"
+            },
+            {
+              x: r.p95Db,
+              y: 0.94,
+              xref: "x",
+              yref: "paper",
+              text: `p95: ${r.p95Db.toFixed(2)}`,
+              showarrow: false,
+              xanchor: "left",
+              font: { size: 11, color: "#cbd5e1" },
+              bgcolor: "rgba(15, 23, 42, 0.75)"
+            }
+          );
+        }
+
+        // True value vertical dashed line
+        shapes.push({
+          type: "line",
+          xref: "x",
+          yref: "paper",
+          x0: trueDb,
+          x1: trueDb,
+          y0: 0,
+          y1: 1,
+          line: { color: "#f59e0b", width: 2.5, dash: "dash" }
+        });
+
+        annotations.push({
+          x: trueDb,
+          y: 1.02,
+          xref: "x",
+          yref: "paper",
+          text: `真値 ${trueDb.toFixed(2)} dB`,
+          showarrow: false,
+          xanchor: "center",
+          yanchor: "bottom",
+          font: { size: 12, color: "#fcd34d", family: "monospace" },
+          bgcolor: "rgba(15, 23, 42, 0.85)",
+          bordercolor: "rgba(245, 158, 11, 0.5)",
+          borderwidth: 1,
+          borderpad: 3
+        });
+
+        const layout = Object.assign(getPlotlyBaseLayout(), {
+          barmode: "overlay",
+          margin: { l: 54, r: 20, t: 44, b: 84 },
+          xaxis: {
+            title: "推定値（抽出点のエネルギー平均） [dB]",
+            range: [xStart, xEnd],
+            gridcolor: "#1e293b",
+            zeroline: false,
+            linecolor: "#334155"
+          },
+          yaxis: {
+            title: "度数（試行回数）",
+            gridcolor: "#1e293b",
+            zeroline: false,
+            linecolor: "#334155"
+          },
+          legend: {
+            orientation: "h",
+            y: -0.26,
+            x: 0.5,
+            xanchor: "center",
+            font: { size: 11.5, color: "#cbd5e1" }
+          },
+          shapes,
+          annotations
+        });
+
+        window.Plotly.react(elPlotHistogram, traces, layout, {
+          responsive: true,
+          displayModeBar: true,
+          modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d"]
+        });
+      }
+
+      // Event listeners
+      elGateOk.addEventListener("click", unlockWorkspace);
+
+      elBtnRun.addEventListener("click", () => {
+        state.previewTrialIdx = 0;
+        runAndRender();
+      });
+
+      elBtnReset.addEventListener("click", () => {
+        elTrials.value = String(Core.ROOM_CONFIG.defaultTrials);
+        elSeed.value = String(Core.ROOM_CONFIG.defaultSeed);
+        state.previewTrialIdx = 0;
+        runAndRender();
+      });
+
+      elPreviewN.addEventListener("change", () => {
+        state.previewN = parseInt(elPreviewN.value, 10);
+        state.previewTrialIdx = 0;
+        if (state.sim) renderHeatmap();
+      });
+
+      elBtnPrevTrial.addEventListener("click", () => {
+        if (!state.sim) return;
+        const total = state.sim.trials;
+        state.previewTrialIdx = (state.previewTrialIdx - 1 + total) % total;
+        renderHeatmap();
+      });
+
+      elBtnNextTrial.addEventListener("click", () => {
+        if (!state.sim) return;
+        const total = state.sim.trials;
+        state.previewTrialIdx = (state.previewTrialIdx + 1) % total;
+        renderHeatmap();
+      });
+
+      elBtnToggleOverlay.addEventListener("click", () => {
+        state.showOverlayPoints = !state.showOverlayPoints;
+        elBtnToggleOverlay.classList.toggle("active", state.showOverlayPoints);
+        elBtnToggleOverlay.textContent = state.showOverlayPoints ? "抽出点表示 ON" : "抽出点表示 OFF";
+        if (state.sim) renderHeatmap();
+      });
+
+      elModeOverlay.addEventListener("click", () => {
+        state.histMode = "overlay";
+        elModeOverlay.classList.add("active");
+        elModeSingle.classList.remove("active");
+        elSingleNSelector.style.display = "none";
+        if (state.sim) renderHistogram();
+      });
+
+      elModeSingle.addEventListener("click", () => {
+        state.histMode = "single";
+        elModeSingle.classList.add("active");
+        elModeOverlay.classList.remove("active");
+        elSingleNSelector.style.display = "inline-flex";
+        if (state.sim) renderHistogram();
+      });
+
+      elSingleNBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.singleN = parseInt(btn.getAttribute("data-n"), 10);
+          elSingleNBtns.forEach((b) => b.classList.toggle("active", b === btn));
+          if (state.sim) renderHistogram();
+        });
+      });
+
+      elToggle4Dec.addEventListener("change", () => {
+        state.decimals = elToggle4Dec.checked ? 4 : 2;
+        if (state.sim) renderTableAndTakeaway();
+      });
+
+      // Allow Enter key in numeric parameter inputs to trigger recalculation
+      [elTrials, elSeed].forEach((inputEl) => {
+        inputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && state.gateAccepted) {
+            state.previewTrialIdx = 0;
+            runAndRender();
+          }
+        });
+      });
+
+      // Re-render charts automatically if user clicked OK before deferred Plotly CDN finished loading
+      const plotlyScript = document.getElementById("plotly-cdn-script");
+      if (plotlyScript) {
+        plotlyScript.addEventListener("load", () => {
+          if (state.gateAccepted && state.sim) {
+            renderHeatmap();
+            renderHistogram();
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
